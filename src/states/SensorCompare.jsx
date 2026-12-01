@@ -17,7 +17,7 @@ import { getSensorTypeOnly, getUnitHelper, getUnitOnly } from "../UnitHelper";
 import { useLocation, useNavigate } from "react-router-dom";
 import { normalizeHistoryHours } from "../utils/historyRange";
 
-const descriptionStyle = { fontFamily: "mulish", fontSize: "14px", fontWeight: 400, maxWidth: "800px" }
+const descriptionStyle = { fontFamily: "mulish", fontSize: "14px", fontWeight: 400, maxWidth: "800px", opacity: 0.8 }
 
 function SensorCompare(_props) {
     const [sensors, setSensors] = useState([])
