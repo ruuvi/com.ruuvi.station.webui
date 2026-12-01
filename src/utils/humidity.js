@@ -4,6 +4,9 @@ export function relativeToAbsolute(humidity, temperature) {
     humidity /= 100;
     return humidity;
 }
+export function relativeHumidityAtTemperature(humidity, fromCelsius, toCelsius) {
+    return humidity * pws(fromCelsius, fromCelsius + 273.15) / pws(toCelsius, toCelsius + 273.15);
+}
 export function relativeToDewpoint(humidity, temperature, cFormat) {
     var kelvinTemperature = temperature + 273.15;
     var m = m_fn(temperature);

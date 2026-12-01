@@ -73,6 +73,30 @@ it("loads initial history once without duplicating readings", async () => {
     expect(timestamps()).toEqual([now - 1]);
 });
 
+it("enables demo export once the oldest page of the selected history has arrived", async () => {
+    const path = window.location.pathname;
+    window.history.replaceState(null, "", "/demo");
+    try {
+        sensor.subscription.maxHistoryDays = 1096;
+        await render();
+        const exportButton = Array.from(container.querySelectorAll("button")).find(button => button.textContent.trim() === "Export");
+        expect(exportButton.disabled).toBe(false);
+        let finishPage;
+        api.mockResolvedValueOnce(response([now - 1], { nextUp: now - 86400 }))
+            .mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }));
+        await act(async () => observed.changeRange(1095 * 24));
+        expect(exportButton.disabled).toBe(true);
+        const start = Date.UTC(2023, 8, 10, 12) / 1000;
+        expect(api.mock.calls.at(-1)[1]).toBe(start);
+        await act(async () => finishPage(response([start])));
+        expect(exportButton.disabled).toBe(false);
+        expect(timestamps()).toEqual([now - 1, start]);
+    } finally {
+        sessionStorage.removeItem("ruuvi-demo:graph_from");
+        window.history.replaceState(null, "", path);
+    }
+});
+
 it.each([true, false])("shows readings without graph controls or history requests at zero days (public: %s)", async (isPublic) => {
     sensor.subscription.maxHistoryDays = 0;
     await render({ isPublic });

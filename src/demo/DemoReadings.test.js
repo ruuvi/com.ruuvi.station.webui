@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoReadings } from "./DemoReadings";
+import { demoReadings, demoTagStatus } from "./DemoReadings";
 import { DEMO_SENSORS } from "./DemoSensors";
 
 const DAY = 86400;
@@ -11,14 +11,14 @@ const week = profile => Array.from({ length: 7 * 288 }, (_, index) => demoReadin
 describe("synthetic demo readings", () => {
     it("keeps readings plausible across the full retention window", () => {
         const temperatures = [
-            [18, 25], [15, 22], [-5, 25], [2, 8], null,
-            [-22, -13], [5, 35], [11, 14], [20, 26], [19, 24],
-            [19, 24], [20, 22], [19, 26], [5, 17], [5, 38],
-            [13, 17], [26, 34], [20, 22], [16, 22], [19, 24],
-            [18, 25], [18, 25], [15, 21],
+            [18, 25], [15, 23], [-22, 34], [2, 8], null,
+            [-22, -13], [5, 43], [10, 15], [20, 28], [18, 26],
+            [18, 25], [19, 24], [19, 27], [-7, 26], [-13, 49],
+            [11, 20], [26, 36], [19, 23], [13, 25], [18, 25],
+            [18, 25], [18, 25], [10, 24],
         ];
         for (const { profile } of DEMO_SENSORS) {
-            const samples = Array.from({ length: 90 * 96 }, (_, index) => demoReadings(profile, START - index * 900));
+            const samples = Array.from({ length: 1096 * 8 }, (_, index) => demoReadings(profile, START - index * 10800));
             const [min, max] = temperatures[profile];
             expect(samples.every(row => Object.values(row).every(Number.isFinite)
                 && row.temperature >= min && row.temperature <= max
@@ -62,10 +62,11 @@ describe("synthetic demo readings", () => {
         expect(warm.length / samples.length).toBeLessThan(0.1);
     });
 
-    it("stays continuous at midnight instead of resetting the day's conditions", () => {
-        for (let day = 0; day < 7; day++) {
+    it("stays continuous at midnight, leap day and the new year", () => {
+        const midnights = Array.from({ length: 7 }, (_, day) => START + day * DAY);
+        midnights.push(Date.UTC(2024, 1, 29) / 1000, Date.UTC(2024, 2, 1) / 1000, Date.UTC(2025, 0, 1) / 1000);
+        for (const timestamp of midnights) {
             for (const { profile } of DEMO_SENSORS) {
-                const timestamp = START + day * DAY;
                 const before = demoReadings(profile, timestamp - 1);
                 const after = demoReadings(profile, timestamp);
                 expect(Math.abs(after.temperature - before.temperature)).toBeLessThan(0.02);
@@ -74,12 +75,58 @@ describe("synthetic demo readings", () => {
         }
     });
 
-    it("shows warehouse temperature dips and humidity increases during morning deliveries", () => {
-        const samples = week(22);
-        const overnight = samples.filter((_, index) => index % 288 < 6 * 12);
-        const deliveries = samples.filter((_, index) => index % 288 >= 9 * 12 && index % 288 < 10 * 12);
-        expect(mean(deliveries.map(row => row.temperature))).toBeLessThan(mean(overnight.map(row => row.temperature)) - 0.3);
-        expect(mean(deliveries.map(row => row.humidity))).toBeGreaterThan(mean(overnight.map(row => row.humidity)) + 1);
+    it("has distinct winters and summers outdoors while heating and refrigeration buffer the seasons", () => {
+        const januaryMeans = [];
+        for (const year of [2024, 2025, 2026]) {
+            const average = (profile, month, field) => mean(Array.from({ length: 31 * 8 }, (_, i) =>
+                demoReadings(profile, Date.UTC(year, month, 1) / 1000 + i * 10800)[field]));
+            const winter = average(2, 0, "temperature");
+            const summer = average(2, 6, "temperature");
+            januaryMeans.push(winter);
+            expect(winter).toBeLessThan(2);
+            expect(summer).toBeGreaterThan(15);
+            expect(summer - winter).toBeGreaterThan(15);
+            expect(average(0, 6, "temperature") - average(0, 0, "temperature")).toBeLessThan(4);
+            expect(average(0, 6, "humidity") - average(0, 0, "humidity")).toBeGreaterThan(10);
+            for (const profile of [3, 5]) {
+                expect(Math.abs(average(profile, 6, "temperature") - average(profile, 0, "temperature"))).toBeLessThan(0.5);
+            }
+        }
+        expect(range(januaryMeans)).toBeGreaterThan(2);
+    });
+
+    it("shows cold, dry air entering the warehouse during winter weekday deliveries", () => {
+        const work = [], weekend = [];
+        for (let day = 1; day <= 28; day++) {
+            const date = new Date(Date.UTC(2025, 0, day));
+            const start = date.getTime() / 1000;
+            const before = demoReadings(22, start + 7 * 3600);
+            const delivery = demoReadings(22, start + 9.25 * 3600);
+            const weekday = date.getUTCDay();
+            const samples = weekday === 0 || weekday === 6 ? weekend : work;
+            samples.push({
+                temperature: delivery.temperature - before.temperature,
+                humidity: delivery.humidity - before.humidity,
+                officeCO2: demoReadings(10, start + 11 * 3600).co2,
+            });
+        }
+        expect(mean(work.map(row => row.temperature))).toBeLessThan(-1);
+        expect(mean(work.map(row => row.humidity))).toBeLessThan(-1);
+        expect(Math.abs(mean(weekend.map(row => row.temperature)))).toBeLessThan(0.5);
+        expect(mean(work.map(row => row.officeCO2)) - mean(weekend.map(row => row.officeCO2))).toBeGreaterThan(400);
+    });
+
+    it("ages tag batteries and keeps mounted accelerometers near one g between occasional movements", () => {
+        const statuses = Array.from({ length: 1096 }, (_, day) => demoTagStatus(20, START + day * DAY, 20));
+        const voltages = statuses.map(s => s.battery);
+        expect(Math.min(...voltages)).toBeGreaterThan(2600);
+        expect(Math.max(...voltages)).toBeLessThan(3100);
+        expect(range(voltages)).toBeGreaterThan(60);
+        const changes = statuses.slice(1).map((s, i) => s.battery - voltages[i]);
+        expect(changes.filter(delta => delta > 100).length).toBeLessThanOrEqual(1);
+        expect(mean(changes.filter(delta => delta < 100))).toBeLessThan(0);
+        expect(new Set(statuses.map(s => s.movementCounter)).size).toBeGreaterThan(30);
+        expect(statuses.every(s => Math.abs(Math.hypot(s.accelerationX, s.accelerationY, s.accelerationZ) - 1000) < 3)).toBe(true);
     });
 
     it("gives cold storage, wet rooms, equipment and occupied spaces distinct behavior", () => {

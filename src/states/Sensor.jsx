@@ -36,7 +36,8 @@ import SensorReadingGrid from "../components/sensor/SensorReadingGrid";
 import SensorSettings from "../components/sensor/SensorSettings";
 import SensorRefreshNotice from "../components/common/SensorRefreshNotice";
 import { isThrottled, throttleRetryDelay } from "../utils/requestThrottle";
-import { clampHistoryRange } from "../utils/historyRange";
+import { isDemoRoute } from "../utils/env";
+import { clampHistoryRange, historyStartTime } from "../utils/historyRange";
 import { mergeHistoryMeasurements, nextHistoryPage } from "../utils/historyPagination";
 import {
     getAlert,
@@ -172,8 +173,7 @@ function Sensor(props) {
     }
 
     function getFrom() {
-        let since = new Date().getTime() - from * 60 * 60 * 1000;
-        if (typeof from === "object") since = from.getTime();
+        const since = typeof from === "object" ? from.getTime() : historyStartTime(from);
         return Math.max(since, Date.now() - maxHistoryDays * 86400000);
     }
 
@@ -210,7 +210,7 @@ function Sensor(props) {
         const rangeTo = toRef.current;
         const getRangeStart = () => Math.max(typeof rangeFrom === "object"
             ? rangeFrom.getTime() / 1000
-            : Math.floor(Date.now() / 1000 - 60 * 60 * rangeFrom),
+            : Math.floor(historyStartTime(rangeFrom) / 1000),
         Math.floor(Date.now() / 1000 - maxHistoryDays * 86400));
         const getRangeEnd = () => Math.floor(Math.min(rangeTo?.getTime() ?? Date.now(), Date.now()) / 1000);
         const trimMeasurements = measurements => {
@@ -484,7 +484,7 @@ function Sensor(props) {
         <>
             <ZoomInfo />
             {!isPublic && (
-                <ExportMenu buttonText={uppercaseFirst(t("export"))} enablePDF={sensorSubscription.pdfExportAllowed} onClick={val => {
+                <ExportMenu buttonText={uppercaseFirst(t("export"))} enablePDF={sensorSubscription.pdfExportAllowed} disabled={loading && isDemoRoute()} onClick={val => {
                     switch (val) {
                         case "XLSX": exportXLSXHandler(); break;
                         case "PDF": exportPDFHandler(); break;

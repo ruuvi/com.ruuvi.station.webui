@@ -10,6 +10,8 @@ import storage from "../utils/storage";
 import { readSettings } from "../units/settings";
 import { appPath, isDemoRoute, isPublicRoute, publicPathPrefix } from "../utils/env";
 import { getSensorMainFields } from "../utils/sensorHelper";
+import { nextHistoryPage } from "../utils/historyPagination";
+import { historyStartTime } from "../utils/historyRange";
 import { ORDERED_VISIBILITY_CODES, visibilityFromCloudToWeb } from "../utils/cloudTranslator";
 import { DEMO_SENSORS } from "./DemoSensors";
 
@@ -146,11 +148,44 @@ describe("demo API integration", () => {
         const olderDense = await api.getAsync(SENSOR, cutoff - 900, cutoff, { mode: "dense" });
         expect(olderDense.data.measurements).toEqual([]);
         const oldest = await api.getAsync(SENSOR, 0, NOW, { sort: "asc", limit: 1 });
-        expect(oldest.data.measurements[0].timestamp).toBe(NOW - DAY * 90);
-        const old = await api.getAsync(SENSOR, NOW - DAY * 100, NOW - DAY * 91);
+        const retentionStart = NOW - 1096 * DAY;
+        expect(oldest.data.measurements[0].timestamp).toBe(retentionStart);
+        const old = await api.getAsync(SENSOR, retentionStart - DAY, retentionStart);
         expect(old.data.measurements).toEqual([]);
         const future = await api.getAsync(SENSOR, NOW + DAY, NOW + DAY * 2);
         expect(future.data.measurements).toEqual([]);
+    });
+
+    it("pages through every reading in the three-year selector, including leap day", async () => {
+        const api = new NetworkApi();
+        const since = historyStartTime(3 * 365 * 24, NOW * 1000) / 1000;
+        const leapDay = Date.UTC(2024, 1, 29, 12) / 1000;
+        const pageSize = 1500;
+        let until = NOW;
+        let expected = NOW - 60;
+        let leapReading;
+        let total = 0;
+        do {
+            const { data } = await api.getAsync(SENSOR, since, until, { limit: pageSize });
+            expect(data.measurements.every(item => {
+                if (item.timestamp !== expected) return false;
+                expected -= item.timestamp > NOW - DAY ? 60 : 900;
+                return true;
+            })).toBe(true);
+            leapReading ??= data.measurements.find(item => item.timestamp === leapDay);
+            total += data.measurements.length;
+            until = nextHistoryPage(data, since, until, pageSize);
+        } while (until !== null);
+        expect(total).toBe(1440 + 1095 * 96);
+        expect(expected).toBe(since - 900);
+        const overlap = await api.getAsync(SENSOR, leapDay, leapDay + 900, { mode: "sparse", sort: "asc" });
+        expect(overlap.data.measurements).toEqual([leapReading]);
+
+        for (const sensor of (await api.getAllSensorsAsync()).data.sensors) {
+            const oldest = await api.getAsync(sensor.sensor, since, since + 900);
+            expect(oldest.data.measurements[0].timestamp).toBe(since);
+            expect(decoder(oldest.data.measurements[0].data).temperature).toBeTypeOf("number");
+        }
     });
 
     it("uses identical packets for live readings and overlapping history at different resolutions", async () => {

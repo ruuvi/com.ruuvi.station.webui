@@ -1,3 +1,5 @@
+import { isDemoRoute } from "./env";
+
 export const historyTimespans = [
     { k: "1", t: "hour", v: 1 },
     { k: "2", t: "hours", v: 2 },
@@ -30,6 +32,17 @@ const legacyHistoryHours = new Map([
 
 export function normalizeHistoryHours(value) {
     return legacyHistoryHours.get(value) ?? value;
+}
+
+// Count annual demo presets back by calendar year so intervening leap days are included.
+export function historyStartTime(hours, end = Date.now()) {
+    const years = hours / (365 * 24);
+    if (!Number.isInteger(years) || years < 1 || years > 3 || !isDemoRoute()) return end - hours * 3600000;
+    const start = new Date(end);
+    const month = start.getUTCMonth();
+    start.setUTCFullYear(start.getUTCFullYear() - years);
+    if (start.getUTCMonth() !== month) start.setUTCDate(0); // February 29 becomes February 28.
+    return start.getTime();
 }
 
 // Use a selectable preset when a saved duration exceeds this sensor's plan.

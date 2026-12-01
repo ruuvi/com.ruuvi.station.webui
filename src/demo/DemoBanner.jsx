@@ -31,7 +31,7 @@ export default function DemoBanner() {
             <Box>
                 <Text fontWeight="bold">{t("demo_mode", "Demo mode")}</Text>
                 <Text>
-                    {t("demo_description", "Explore 90 days of sample data and try changing the settings. Your changes are temporary.")}{" "}
+                    {t("demo_description", "Explore 3 years of sample data and try changing the settings. Your changes are temporary.")}{" "}
                     <Button variant="link" color="#00c7ba" fontWeight="bold" cursor="pointer" onClick={resetDemo}>
                         {t("demo_reset", "Reset demo")}
                     </Button>

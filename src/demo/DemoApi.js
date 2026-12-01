@@ -1,10 +1,10 @@
 import storage from "../utils/storage";
-import { demoReadings } from "./DemoReadings";
+import { demoReadings, demoTagStatus } from "./DemoReadings";
 import { DEMO_SENSORS, demoDisplaySettings, demoProfiles } from "./DemoSensors";
 
 export const DEMO_USER = { email: "demo@example.com", accessToken: "local-demo" };
 const DAY = 86400;
-const SAMPLE_HISTORY_DAYS = 90;
+const HEX_BYTES = Array.from({ length: 256 }, (_, value) => value.toString(16).padStart(2, "0").toUpperCase());
 const BUSINESS_STARTER = {
     subscriptionName: "Business Starter",
     maxClaims: 50,
@@ -188,18 +188,19 @@ function measurement(sensor, timestamp) {
         bytes[30] = sequence >> 8;
         bytes[31] = sequence;
     } else {
-        u16(11, 12);
-        u16(13, 8);
-        u16(15, 1000);
-        u16(17, ((2980 - 1600) << 5) | 22);
-        bytes[19] = Math.floor(timestamp / DAY) % 255;
+        const status = demoTagStatus(sensor.profile, timestamp, temperature);
+        view.setInt16(11, status.accelerationX);
+        view.setInt16(13, status.accelerationY);
+        view.setInt16(15, status.accelerationZ);
+        u16(17, ((status.battery - 1600) << 5) | 22);
+        bytes[19] = status.movementCounter;
         u16(20, Math.floor(timestamp / 60) % 65535);
     }
     bytes.set(sensor.sensor.split(":").map(byte => parseInt(byte, 16)), sensor.air ? 38 : 22);
     return {
         timestamp,
         rssi: readings.rssi,
-        data: Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase(),
+        data: Array.from(bytes, byte => HEX_BYTES[byte]).join(""),
     };
 }
 
@@ -213,7 +214,7 @@ export function demoHistory(id, since, until, { mode = "mixed", limit = 100000, 
     const sensor = readState().sensors.find(item => item.sensor === id);
     if (!sensor) return failure("ER_SENSOR_NOT_FOUND");
     const now = Math.floor(Date.now() / 1000);
-    const start = Math.max(Number(since) || 0, now - SAMPLE_HISTORY_DAYS * DAY);
+    const start = Math.max(Number(since) || 0, now - BUSINESS_STARTER.maxHistoryDays * DAY);
     const end = Math.min(until == null ? now + 1 : Number(until), now + 1);
     const count = Math.min(Math.max(Math.floor(Number(limit)) || 1, 1), 100000);
     const denseStart = now - DAY;

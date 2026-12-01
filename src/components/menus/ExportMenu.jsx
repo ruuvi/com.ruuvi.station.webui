@@ -15,7 +15,7 @@ export default function ExportMenu(props) {
     let bottomStyle = { borderBottomLeftRadius: 6, borderBottomRightRadius: 6 }
     return (
         <Menu.Root>
-            <Menu.Trigger asChild>
+            <Menu.Trigger asChild disabled={props.disabled}>
                 <Button
                     variant="ddl"
                     className="durationPicker"

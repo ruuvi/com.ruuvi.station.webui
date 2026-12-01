@@ -15,7 +15,7 @@ import { exportMuliSensorCSV, exportMuliSensorXLSX } from "../utils/export";
 import ScreenSizeWrapper from "../components/common/ScreenSizeWrapper";
 import { getSensorTypeOnly, getUnitHelper, getUnitOnly } from "../UnitHelper";
 import { useLocation, useNavigate } from "react-router-dom";
-import { normalizeHistoryHours } from "../utils/historyRange";
+import { historyStartTime, normalizeHistoryHours } from "../utils/historyRange";
 
 const descriptionStyle = { fontFamily: "mulish", fontSize: "14px", fontWeight: 400, maxWidth: "800px", opacity: 0.8 }
 
@@ -56,7 +56,7 @@ function SensorCompare(_props) {
             const hours = normalizeHistoryHours(Number(urlFromHours));
             setDurationPickerValue(hours);
             const now = Math.floor(new Date().getTime() / 1000);
-            setFrom(now - 60 * 60 * hours);
+            setFrom(historyStartTime(hours, now * 1000) / 1000);
             setTo(now);
         } else if (urlFrom && urlTo) {
             setFrom(Number(urlFrom));
@@ -276,8 +276,9 @@ function SensorCompare(_props) {
             setFrom(setFromTo)
             setTo(setToTo)
         } else {
-            setFromTo = (new Date().getTime() / 1000) - 60 * 60 * v
-            setToTo = new Date().getTime() / 1000
+            const end = Date.now()
+            setFromTo = historyStartTime(v, end) / 1000
+            setToTo = end / 1000
             setFrom(setFromTo)
             setTo(setToTo)
         }
