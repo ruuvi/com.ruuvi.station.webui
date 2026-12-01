@@ -125,6 +125,11 @@ const config = defineConfig({
             fontWeight: 800,
             color: "#0aa08a",
         },
+        ".banner[data-version]": {
+            fontWeight: 400,
+            fontStyle: "normal",
+            "& a": { fontWeight: "inherit" },
+        },
         ".content": {
             bg: mode(colors.contentBg),
         },
