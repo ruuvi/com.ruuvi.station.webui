@@ -5,19 +5,41 @@ import storage from "../utils/storage";
 
 export default function DemoBanner() {
     const { t } = useTranslation();
+
+    function resetDemo() {
+        storage.clear();
+        window.location.assign("/demo");
+    }
+
     return (
-        <Flex as="aside" aria-label={t("demo_mode", "Demo mode")} align="center" justify="space-between" gap={3} wrap="wrap" px={4} py={3} bg="teal.800" color="white">
+        <Flex
+            as="aside"
+            aria-label={t("demo_mode", "Demo mode")}
+            direction={{ base: "column", sm: "row" }}
+            align={{ base: "flex-start", sm: "center" }}
+            justify="space-between"
+            gap={3}
+            px={{ base: 4, md: 6 }}
+            py={4}
+            bg="teal.800"
+            color="white"
+            fontFamily="Mulish, sans-serif"
+            fontSize="md"
+            lineHeight={1.4}
+            css={{ "& :focus-visible": { outline: "2px solid white !important", outlineOffset: "2px" } }}
+        >
             <Box>
                 <Text fontWeight="bold">{t("demo_mode", "Demo mode")}</Text>
-                <Text fontSize="sm">{t("demo_description", "Explore 90 days of sample data. Edits and sharing are simulated in this tab.")}</Text>
+                <Text>
+                    {t("demo_description", "Explore 90 days of sample data and try changing the settings. Your changes are temporary.")}{" "}
+                    <Button variant="link" color="#00c7ba" fontWeight="bold" cursor="pointer" onClick={resetDemo}>
+                        {t("demo_reset", "Reset demo")}
+                    </Button>
+                </Text>
             </Box>
-            <Flex gap={3} align="center">
-                <Button size="sm" variant="outline" color="white" borderColor="whiteAlpha.600" onClick={() => {
-                    storage.clear();
-                    window.location.assign("/demo");
-                }}>{t("demo_reset", "Reset demo")}</Button>
-                <a href="/" style={{ textDecoration: "underline", fontSize: 14 }}>{t("demo_exit", "Exit demo")}</a>
-            </Flex>
+            <Button asChild cursor="pointer">
+                <a href="https://ruuvi.com" target="_blank" rel="noopener noreferrer">{t("demo_shop", "Shop")}</a>
+            </Button>
         </Flex>
     );
 }
