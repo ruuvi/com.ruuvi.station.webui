@@ -19,8 +19,11 @@ export function sortSensors(sensors) {
         }
         sensors[i].name = sensors[i].name.substring(0, pjson.settings.sensorNameMaxLength);
     }
-    // order sensors by name
-    sensors.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "accent" }));
+    const demo = isDemoRoute();
+    sensors.sort((a, b) => {
+        const group = demo ? (a.demoDashboardOrder ?? 0) - (b.demoDashboardOrder ?? 0) : 0;
+        return group || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "accent" });
+    });
     return sensors
 }
 

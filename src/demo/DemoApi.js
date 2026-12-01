@@ -1,37 +1,99 @@
 import storage from "../utils/storage";
 import { demoReadings } from "./DemoReadings";
-import { DEMO_SENSORS, demoDisplaySettings } from "./DemoSensors";
+import { DEMO_SENSORS, demoDisplaySettings, demoProfiles } from "./DemoSensors";
 
 export const DEMO_USER = { email: "demo@example.com", accessToken: "local-demo" };
 const DAY = 86400;
-const PLAN = {
-    subscriptionName: "Demo",
-    maxHistoryDays: 90,
+const SAMPLE_HISTORY_DAYS = 90;
+const BUSINESS_STARTER = {
+    subscriptionName: "Business Starter",
+    maxClaims: 50,
+    maxShares: 80,
     maxSharesPerSensor: 10,
-    maxShares: 30,
+    maxHistoryDays: 1096,
+    maxResolutionMinutes: 1,
+    emailAlertAllowed: true,
+    pushAlertAllowed: true,
+    offlineAlertAllowed: true,
+    delayedAlertAllowed: true,
     pdfExportAllowed: true,
+    isActive: true,
     endTime: 0,
 };
 const STATE_KEY = "api-state-v1";
-const STATE_VERSION = 6;
+const STATE_VERSION = 7;
 const success = (data = {}) => ({ result: "success", data });
 const failure = (code = "ER_FORBIDDEN") => ({ result: "error", code });
 
 function makeSensor(sensor, name, profile, air = false) {
-    const preset = DEMO_SENSORS[profile];
+    const preset = demoProfiles.get(profile);
     return {
         sensor, name, profile, air,
         owner: DEMO_USER.email,
         canShare: true,
         sharedTo: [],
         public: false,
-        subscription: { ...PLAN },
         offsetTemperature: 0,
         offsetHumidity: 0,
         offsetPressure: 0,
-        settings: { description: preset.description, ...demoDisplaySettings(profile) },
+        settings: { description: preset.description, ...demoDisplaySettings(preset) },
         alerts: [{ sensor, type: "temperature", enabled: true, min: preset.range[0], max: preset.range[1], description: "Temperature range", delay: 0 }],
     };
+}
+
+function dashboardOrder(sensor) {
+    return demoProfiles.get(sensor.profile).dashboardOrder ?? 0;
+}
+
+function savedList(value) {
+    try {
+        const list = JSON.parse(value || "[]");
+        return Array.isArray(list) ? list : [];
+    } catch {
+        return [];
+    }
+}
+
+function addClaimToDashboardOrder(state, id) {
+    const savedOrder = savedList(state.settings.SENSOR_ORDER);
+    if (!savedOrder.length) return;
+    const ranks = new Map(state.sensors.map(sensor => [sensor.sensor, dashboardOrder(sensor)]));
+    const order = savedOrder.filter(sensor => ranks.has(sensor));
+    // Keep a trailing RuuviTag or Ruuvi Air card in place, including in a custom layout.
+    let insertAt = order.length;
+    while (insertAt > 0 && ranks.get(order[insertAt - 1]) > 0) insertAt--;
+    order.splice(insertAt, 0, id);
+    state.settings.SENSOR_ORDER = JSON.stringify(order);
+    storage.setItem("settings", JSON.stringify(state.settings));
+}
+
+function migrateDemoFieldsAndOrder(state) {
+    const removedFields = new Set(["LUMINOSITY_LX", "SOUNDINSTANT_DBA", "SOUNDAVG_DBA", "SOUNDPEAK_DBA"]);
+    const oldDescriptions = {
+        10: "Workday CO2 buildup, window ventilation and desk lighting.",
+        18: "Dust, VOC and noise bursts during projects, followed by air clearing.",
+        21: "Indoor air quality, climate, light and sound throughout the day.",
+    };
+    for (const sensor of state.sensors) {
+        const fields = savedList(sensor.settings.displayOrder);
+        const kept = fields.filter(field => !removedFields.has(field));
+        const preset = demoProfiles.get(sensor.profile);
+        if (kept.length !== fields.length) {
+            sensor.settings.displayOrder = JSON.stringify(kept.length ? kept : preset.fields);
+        }
+        if (sensor.settings.description && sensor.settings.description === oldDescriptions[sensor.profile]) {
+            sensor.settings.description = preset.description;
+        }
+        sensor.alerts = sensor.alerts.filter(alert => alert.type !== "luminosity" && alert.type !== "sound");
+    }
+
+    const savedOrder = savedList(state.settings.SENSOR_ORDER);
+    if (savedOrder.length) {
+        const positions = new Map(savedOrder.map((id, index) => [id, index]));
+        const ordered = [...state.sensors].sort((a, b) => dashboardOrder(a) - dashboardOrder(b)
+            || (positions.get(a.sensor) ?? savedOrder.length) - (positions.get(b.sensor) ?? savedOrder.length));
+        state.settings.SENSOR_ORDER = JSON.stringify(ordered.map(sensor => sensor.sensor));
+    }
 }
 
 function readState() {
@@ -40,10 +102,10 @@ function readState() {
         const state = JSON.parse(saved);
         const version = state.version || 1;
         if (version < STATE_VERSION) {
-            // Each version only adds newly introduced samples, so intentionally
-            // removed sensors stay removed. Allocate around user-claimed IDs.
-            const firstNewProfile = { 1: 4, 2: 5, 3: 20, 4: 22, 5: 22 }[version];
-            for (let profile = firstNewProfile; profile < DEMO_SENSORS.length; profile++) {
+            // Profile 4 was the retired Sauna sample. Locally claimed sensors use profile 0.
+            if (version < 7) state.sensors = state.sensors.filter(sensor => sensor.profile !== 4);
+            const firstNewProfile = { 1: 4, 2: 5, 3: 20, 4: 22, 5: 22, 6: 22 }[version];
+            for (const { profile } of DEMO_SENSORS.filter(preset => preset.profile >= firstNewProfile)) {
                 let suffix = profile + 1;
                 while (state.sensors.some(sensor => sensor.sensor === sampleId(suffix))) suffix++;
                 state.sensors.push(makeSample(profile, sampleId(suffix)));
@@ -51,7 +113,7 @@ function readState() {
             if (version < 3) {
                 for (const sensor of state.sensors) {
                     if (sensor.settings.defaultDisplayOrder === undefined && sensor.settings.displayOrder === undefined) {
-                        Object.assign(sensor.settings, demoDisplaySettings(sensor.profile));
+                        Object.assign(sensor.settings, demoDisplaySettings(demoProfiles.get(sensor.profile)));
                     }
                 }
             }
@@ -65,16 +127,22 @@ function readState() {
                 for (const sensor of state.sensors) {
                     // Profile 0 is shared by the living room Air sample and locally claimed tags.
                     if (sensor.picture === undefined && (sensor.profile !== 0 || sensor.air)) {
-                        sensor.picture = DEMO_SENSORS[sensor.profile].picture;
+                        sensor.picture = demoProfiles.get(sensor.profile).picture;
                     }
                 }
+            }
+            if (version < 7) {
+                migrateDemoFieldsAndOrder(state);
+                // Let the normal settings fetch publish the migrated order to the dashboard.
+                storage.removeItem("settings");
+                storage.removeItem("sensors");
             }
             state.version = STATE_VERSION;
             storage.setItem(STATE_KEY, JSON.stringify(state));
         }
         return state;
     }
-    const sensors = DEMO_SENSORS.map((_, profile) => makeSample(profile));
+    const sensors = DEMO_SENSORS.map(({ profile }) => makeSample(profile));
     sensors[0].sharedTo = ["household@example.com"];
     sensors[2].owner = "neighbor@example.com";
     sensors[2].canShare = false;
@@ -87,7 +155,7 @@ function sampleId(suffix) {
 }
 
 function makeSample(profile, id = sampleId(profile + 1)) {
-    const { name, air, picture } = DEMO_SENSORS[profile];
+    const { name, air, picture } = demoProfiles.get(profile);
     return { ...makeSensor(id, name, profile, air), picture };
 }
 
@@ -111,14 +179,10 @@ function measurement(sensor, timestamp) {
         const nox = Math.round(readings.nox);
         bytes[21] = voc >> 1;
         bytes[22] = nox >> 1;
-        bytes[32] = ((voc & 1) << 6) | ((nox & 1) << 7);
-        const light = Math.round(readings.light * 100);
-        bytes[23] = light >> 16;
-        bytes[24] = light >> 8;
-        bytes[25] = light;
-        bytes[26] = Math.round((readings.sound - 18) / 0.4);
-        bytes[27] = Math.round((readings.soundAvg - 18) / 0.4);
-        bytes[28] = Math.round((readings.soundMax - 18) / 0.4);
+        // E1 uses all-one values for unavailable light and sound channels.
+        // The three sound readings each have their low bit in byte 32.
+        bytes.fill(0xff, 23, 29);
+        bytes[32] = ((voc & 1) << 6) | ((nox & 1) << 7) | 0x38;
         const sequence = Math.floor(timestamp / 60) % 0xffffff;
         bytes[29] = sequence >> 16;
         bytes[30] = sequence >> 8;
@@ -141,26 +205,38 @@ function measurement(sensor, timestamp) {
 
 function metadata(sensor) {
     const { profile: _profile, air: _air, ...data } = sensor;
-    return data;
+    // Older sessions stored a copy of the subscription alongside each sensor.
+    return { ...data, demoDashboardOrder: dashboardOrder(sensor), subscription: { ...BUSINESS_STARTER } };
 }
 
 export function demoHistory(id, since, until, { mode = "mixed", limit = 100000, sort = "desc" } = {}) {
     const sensor = readState().sensors.find(item => item.sensor === id);
     if (!sensor) return failure("ER_SENSOR_NOT_FOUND");
     const now = Math.floor(Date.now() / 1000);
-    const start = Math.max(Number(since) || 0, now - PLAN.maxHistoryDays * DAY);
+    const start = Math.max(Number(since) || 0, now - SAMPLE_HISTORY_DAYS * DAY);
     const end = Math.min(until == null ? now + 1 : Number(until), now + 1);
-    const step = mode === "sparse" ? 900 : 300;
     const count = Math.min(Math.max(Math.floor(Number(limit)) || 1, 1), 100000);
+    const denseStart = now - DAY;
+    const ranges = [];
+    if (mode !== "dense") {
+        ranges.push([start, mode === "sparse" ? end : Math.min(end, denseStart), 15 * 60]);
+    }
+    if (mode !== "sparse") {
+        ranges.push([Math.max(start, denseStart), end, BUSINESS_STARTER.maxResolutionMinutes * 60]);
+    }
+    if (sort !== "asc") ranges.reverse();
+
     const measurements = [];
     // `until` is exclusive: callers paginate using the oldest returned timestamp.
-    if (sort === "asc") {
-        for (let ts = Math.ceil(start / step) * step; ts < end && measurements.length < count; ts += step) {
-            measurements.push(measurement(sensor, ts));
-        }
-    } else {
-        for (let ts = Math.ceil(end / step) * step - step; ts >= start && measurements.length < count; ts -= step) {
-            measurements.push(measurement(sensor, ts));
+    for (const [from, to, step] of ranges) {
+        if (sort === "asc") {
+            for (let ts = Math.ceil(from / step) * step; ts < to && measurements.length < count; ts += step) {
+                measurements.push(measurement(sensor, ts));
+            }
+        } else {
+            for (let ts = Math.ceil(to / step) * step - step; ts >= from && measurements.length < count; ts -= step) {
+                measurements.push(measurement(sensor, ts));
+            }
         }
     }
     return success({ ...metadata(sensor), measurements });
@@ -190,7 +266,7 @@ export function demoRequest(path, { method = "GET", body = {}, signal } = {}) {
                 ...metadata(item), measurements: [measurement(item, Math.floor(Date.now() / 60000) * 60)],
             })) });
         case "GET /subscription":
-            return success({ subscriptions: [{ ...PLAN }] });
+            return success({ subscriptions: [{ ...BUSINESS_STARTER }] });
         case "GET /settings":
             return success({ settings: state.settings });
         case "POST /settings":
@@ -216,10 +292,17 @@ export function demoRequest(path, { method = "GET", body = {}, signal } = {}) {
                 if (key in body) sensor[key] = body[key];
             }
             return save();
-        case "POST /share":
+        case "POST /share": {
             if (!sensor) return failure("ER_SENSOR_NOT_FOUND");
-            if (!sensor.sharedTo.includes(body.user)) sensor.sharedTo.push(body.user);
+            if (!sensor.canShare) return failure();
+            if (sensor.sharedTo.includes(body.user)) return success({ invited: false });
+            if (sensor.sharedTo.length >= BUSINESS_STARTER.maxSharesPerSensor) return failure("ER_SENSOR_SHARE_COUNT_REACHED");
+            const totalShares = state.sensors.filter(item => item.owner === DEMO_USER.email)
+                .reduce((total, item) => total + item.sharedTo.length, 0);
+            if (totalShares >= BUSINESS_STARTER.maxShares) return failure("ER_SHARE_COUNT_REACHED");
+            sensor.sharedTo.push(body.user);
             return save({ invited: false });
+        }
         case "POST /unshare":
             if (!sensor) return failure("ER_SENSOR_NOT_FOUND");
             sensor.sharedTo = sensor.sharedTo.filter(email => email !== body.user);
@@ -230,6 +313,10 @@ export function demoRequest(path, { method = "GET", body = {}, signal } = {}) {
         case "POST /claim":
             if (sensor) return failure("ER_CONFLICT");
             if (!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(body.sensor)) return failure("ER_INVALID_MAC_ADDRESS");
+            if (state.sensors.filter(item => item.owner === DEMO_USER.email).length >= BUSINESS_STARTER.maxClaims) {
+                return failure("ER_CLAIM_COUNT_REACHED");
+            }
+            addClaimToDashboardOrder(state, body.sensor);
             state.sensors.push(makeSensor(body.sensor, body.name, 0));
             return save();
         case "POST /upload":

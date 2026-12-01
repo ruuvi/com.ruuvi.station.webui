@@ -46,9 +46,14 @@ describe("demo API integration", () => {
     it("shows use-case-specific fields that exist in each decoded sensor packet", async () => {
         const sensors = (await new NetworkApi().getAllSensorsAsync()).data.sensors;
         expect(sensors).toHaveLength(22);
+        expect(sensors.slice(-2).map(sensor => sensor.name)).toEqual(["RuuviTag", "Ruuvi Air"]);
+        expect(sensors.map(sensor => sensor.name)).not.toContain("Sauna");
         expect(new Set(sensors.map(sensor => sensor.sensor)).size).toBe(sensors.length);
         for (const preset of DEMO_SENSORS) {
             const sensor = sensors.find(item => item.name === preset.name);
+            for (const type of ["illuminance", "soundLevelInstant", "soundLevelAvg", "soundLevelPeak"]) {
+                expect(sensor.measurements[0].parsed).not.toHaveProperty(type);
+            }
             expect(sensor.settings.defaultDisplayOrder).toBe("false");
             expect(getSensorMainFields(sensor)).toEqual(preset.fields.map(visibilityFromCloudToWeb));
         }
@@ -57,6 +62,7 @@ describe("demo API integration", () => {
         expect(firstField("Bathroom")).toBe("humidity");
         expect(firstField("Home office")).toBe("co2");
         expect(firstField("Kitchen")).toBe("pm25");
+        expect(firstField("Warehouse storage")).toBe("temperature");
         expect(new Set(sensors.map(sensor => sensor.settings.displayOrder)).size).toBeGreaterThan(10);
     });
 
@@ -79,6 +85,20 @@ describe("demo API integration", () => {
         expect(api.getUser().email).toBe("demo@example.com");
         expect(api.isStaging()).toBe(false);
         expect(Store.getDashboardCardType()).toBe("image_graph_view");
+        const [plan] = (await api.getSubscription()).data.subscriptions;
+        expect(plan).toMatchObject({
+            subscriptionName: "Business Starter",
+            maxHistoryDays: 1096,
+            maxResolutionMinutes: 1,
+            maxClaims: 50,
+            maxShares: 80,
+            maxSharesPerSensor: 10,
+            emailAlertAllowed: true,
+            pushAlertAllowed: true,
+            offlineAlertAllowed: true,
+            delayedAlertAllowed: true,
+            pdfExportAllowed: true,
+        });
         const { data } = await api.getAllSensorsAsync();
         expect(data.sensors).toHaveLength(DEMO_SENSORS.length);
         expect(new Set(data.sensors.map(sensor => sensor.picture)).size).toBe(data.sensors.length);
@@ -89,14 +109,13 @@ describe("demo API integration", () => {
             expect(sensor.measurements[0].parsed.temperature).toBeTypeOf("number");
             expect(sensor.measurements[0].parsed.mac).toBe(sensor.sensor);
             expect(sensor.measurements[0].parsed.humidity).toBeGreaterThan(0);
-            expect(sensor.subscription.maxHistoryDays).toBe(90);
+            expect(sensor.subscription).toEqual(plan);
         }
         const livingRoom = data.sensors.find(sensor => sensor.sensor === SENSOR);
         expect(livingRoom.measurements[0].parsed.co2).toBeGreaterThan(400);
         expect(livingRoom.measurements[0].parsed.aqi).toBeTypeOf("number");
-        expect((await api.getSubscription()).data.subscriptions[0].pdfExportAllowed).toBe(true);
         expect(await api.getBanners()).toEqual([]);
-        await api.getAsync(SENSOR, NOW - DAY, NOW);
+        expect((await api.getAsync(SENSOR, NOW - DAY, NOW)).data.subscription).toEqual(plan);
         expect(lookup).not.toHaveBeenCalled();
     });
 
@@ -108,7 +127,7 @@ describe("demo API integration", () => {
         const all = [...first.data.measurements, ...second.data.measurements];
         expect(first.data.measurements).toHaveLength(1500);
         expect(second.data.measurements.length).toBeLessThan(1500);
-        expect(all).toHaveLength(7 * 24 * 12);
+        expect(all).toHaveLength(24 * 60 + 6 * 24 * 4);
         expect(new Set(all.map(item => item.timestamp)).size).toBe(all.length);
         expect(all.every(item => item.timestamp >= from && item.timestamp < NOW)).toBe(true);
         expect(all.at(-1).timestamp).toBe(from);
@@ -117,12 +136,17 @@ describe("demo API integration", () => {
         expect(parse(first.data).measurements.every(item => Number.isFinite(item.parsed.temperature))).toBe(true);
     });
 
-    it("supports sparse history, ascending exports, and empty ranges outside retention", async () => {
+    it("uses one-minute readings for the last day and 15-minute readings back to the start of the sample", async () => {
         const api = new NetworkApi();
         const sparse = await api.getAsync(SENSOR, NOW - DAY, NOW, { mode: "sparse" });
         expect(sparse.data.measurements).toHaveLength(96);
-        const ascending = await api.getAsync(SENSOR, NOW - DAY, NOW, { sort: "asc", limit: 3 });
-        expect(ascending.data.measurements.map(item => item.timestamp)).toEqual([NOW - DAY, NOW - DAY + 300, NOW - DAY + 600]);
+        const cutoff = NOW - DAY;
+        const ascending = await api.getAsync(SENSOR, cutoff - 900, cutoff + 121, { sort: "asc" });
+        expect(ascending.data.measurements.map(item => item.timestamp)).toEqual([cutoff - 900, cutoff, cutoff + 60, cutoff + 120]);
+        const olderDense = await api.getAsync(SENSOR, cutoff - 900, cutoff, { mode: "dense" });
+        expect(olderDense.data.measurements).toEqual([]);
+        const oldest = await api.getAsync(SENSOR, 0, NOW, { sort: "asc", limit: 1 });
+        expect(oldest.data.measurements[0].timestamp).toBe(NOW - DAY * 90);
         const old = await api.getAsync(SENSOR, NOW - DAY * 100, NOW - DAY * 91);
         expect(old.data.measurements).toEqual([]);
         const future = await api.getAsync(SENSOR, NOW + DAY, NOW + DAY * 2);
@@ -141,25 +165,24 @@ describe("demo API integration", () => {
         }
     });
 
-    it("adds the sauna to existing sessions without losing edits or restoring it after removal", async () => {
+    it("adds warehouse storage to existing sessions without losing claims or restoring it after removal", async () => {
         const api = new NetworkApi();
         await api.updateSensorSetting(SENSOR, "description", "Keep my notes");
         const legacy = JSON.parse(storage.getItem("api-state-v1"));
         delete legacy.version;
         legacy.sensors = legacy.sensors.filter(sensor => sensor.profile < 4);
         // A previously claimed sensor may already use the new sample's address.
-        legacy.sensors.push({ ...legacy.sensors[1], sensor: "D0:DE:00:00:00:05", name: "My sensor" });
+        const claimedId = "D0:DE:00:00:00:17";
+        legacy.sensors.push({ ...legacy.sensors[1], profile: 0, sensor: claimedId, name: "My sensor" });
         storage.setItem("api-state-v1", JSON.stringify(legacy));
         const sensors = (await api.getAllSensorsAsync()).data.sensors;
-        const sauna = sensors.find(sensor => sensor.name === "Sauna");
-        expect(sauna).toBeDefined();
+        const warehouse = sensors.find(sensor => sensor.name === "Warehouse storage");
+        expect(warehouse.picture).toBe("/demo/backgrounds/warehouse-storage.webp");
         expect(new Set(sensors.map(sensor => sensor.sensor)).size).toBe(sensors.length);
         expect(sensors.find(sensor => sensor.sensor === SENSOR).settings.description).toBe("Keep my notes");
-        expect(sensors.find(sensor => sensor.sensor === "D0:DE:00:00:00:05").name).toBe("My sensor");
-        const history = await api.getAsync(sauna.sensor, NOW - 7 * DAY, NOW, { limit: 3000 });
-        expect(Math.max(...history.data.measurements.map(item => decoder(item.data).temperature))).toBeGreaterThan(70);
-        await new Promise(resolve => api.unclaim(sauna.sensor, true, resolve));
-        expect((await api.getAllSensorsAsync()).data.sensors.some(sensor => sensor.name === "Sauna")).toBe(false);
+        expect(sensors.find(sensor => sensor.sensor === claimedId).name).toBe("My sensor");
+        await new Promise(resolve => api.unclaim(warehouse.sensor, true, resolve));
+        expect((await api.getAllSensorsAsync()).data.sensors.some(sensor => sensor.name === "Warehouse storage")).toBe(false);
     });
 
     it("upgrades a five-sensor session once while preserving custom visibility and removed sensors", async () => {
@@ -167,7 +190,7 @@ describe("demo API integration", () => {
         await api.updateSensorSetting(SENSOR, ["defaultDisplayOrder", "displayOrder"], ["false", '["TEMPERATURE_F"]']);
         const legacy = JSON.parse(storage.getItem("api-state-v1"));
         legacy.version = 2;
-        legacy.sensors = legacy.sensors.filter(sensor => sensor.profile < 4); // Sauna was removed.
+        legacy.sensors = legacy.sensors.filter(sensor => sensor.profile < 3); // Refrigerator and Sauna were removed.
         delete legacy.sensors[1].settings.defaultDisplayOrder;
         delete legacy.sensors[1].settings.displayOrder;
         legacy.sensors[2].settings.defaultDisplayOrder = "true";
@@ -175,6 +198,7 @@ describe("demo API integration", () => {
         const sensors = (await api.getAllSensorsAsync()).data.sensors;
         expect(sensors).toHaveLength(DEMO_SENSORS.length - 1);
         expect(sensors.some(sensor => sensor.name === "Sauna")).toBe(false);
+        expect(sensors.some(sensor => sensor.name === "Refrigerator")).toBe(false);
         expect(sensors.find(sensor => sensor.sensor === SENSOR).settings.displayOrder).toBe('["TEMPERATURE_F"]');
         expect(sensors.find(sensor => sensor.name === "Bedroom").settings.displayOrder).toBe('["TEMPERATURE_C","HUMIDITY_0"]');
         expect(sensors.find(sensor => sensor.name === "Garden").settings.defaultDisplayOrder).toBe("true");
@@ -184,7 +208,7 @@ describe("demo API integration", () => {
         expect((await api.getAllSensorsAsync()).data.sensors.some(sensor => sensor.name === "Freezer")).toBe(false);
     });
 
-    it("adds only the two full-field samples to a version 3 session", async () => {
+    it("adds the two full-field samples and warehouse to a version 3 session", async () => {
         const api = new NetworkApi();
         await api.updateSensorSetting(SENSOR, "description", "Keep my notes");
         const legacy = JSON.parse(storage.getItem("api-state-v1"));
@@ -193,7 +217,7 @@ describe("demo API integration", () => {
         storage.setItem("api-state-v1", JSON.stringify(legacy));
         const sensors = (await api.getAllSensorsAsync()).data.sensors;
         expect(sensors.map(sensor => sensor.name).sort()).toEqual([
-            ...legacy.sensors.map(sensor => sensor.name), "RuuviTag", "Ruuvi Air",
+            ...legacy.sensors.map(sensor => sensor.name), "RuuviTag", "Ruuvi Air", "Warehouse storage",
         ].sort());
         expect(sensors.find(sensor => sensor.sensor === SENSOR).settings.description).toBe("Keep my notes");
         expect((await api.getAllSensorsAsync()).data.sensors).toEqual(sensors);
@@ -207,6 +231,7 @@ describe("demo API integration", () => {
         await api.updateSensorSetting(SENSOR, "description", "Keep my notes");
         const legacy = JSON.parse(storage.getItem("api-state-v1"));
         legacy.version = 4;
+        legacy.sensors = legacy.sensors.filter(sensor => sensor.profile < 22);
         const tag = legacy.sensors.find(sensor => sensor.profile === 20);
         const air = legacy.sensors.find(sensor => sensor.profile === 21);
         tag.name = oldName;
@@ -214,7 +239,7 @@ describe("demo API integration", () => {
         storage.setItem("api-state-v1", JSON.stringify(legacy));
 
         const sensors = (await api.getAllSensorsAsync()).data.sensors;
-        expect(sensors).toHaveLength(legacy.sensors.length);
+        expect(sensors).toHaveLength(legacy.sensors.length + 1);
         expect(sensors.find(sensor => sensor.sensor === tag.sensor).name).toBe(expectedName);
         expect(sensors.find(sensor => sensor.sensor === air.sensor).name).toBe("Ruuvi Air");
     });
@@ -225,7 +250,7 @@ describe("demo API integration", () => {
         await api.claim(claimedId, "My tag");
         const legacy = JSON.parse(storage.getItem("api-state-v1"));
         legacy.version = 5;
-        legacy.sensors = legacy.sensors.filter(sensor => sensor.name !== "Garden");
+        legacy.sensors = legacy.sensors.filter(sensor => sensor.profile < 22 && sensor.name !== "Garden");
         for (const sensor of legacy.sensors) delete sensor.picture;
         const livingRoom = legacy.sensors.find(sensor => sensor.sensor === SENSOR);
         livingRoom.name = "Lounge";
@@ -241,6 +266,50 @@ describe("demo API integration", () => {
         expect((await api.getAllSensorsAsync()).data.sensors).toEqual(data.sensors);
     });
 
+    it("retires Sauna and unsupported channels while preserving edits and relative dashboard order", async () => {
+        const api = new NetworkApi();
+        await api.updateSensorSetting(SENSOR, "description", "Keep my notes");
+        const saved = JSON.parse(storage.getItem("api-state-v1"));
+        saved.version = 6;
+        saved.sensors = saved.sensors.filter(sensor => sensor.profile !== 22);
+        const saunaId = "D0:DE:00:00:00:05";
+        saved.sensors.push({ ...saved.sensors[0], profile: 4, name: "Renamed sauna", sensor: saunaId });
+        const tag = saved.sensors.find(sensor => sensor.profile === 20);
+        const air = saved.sensors.find(sensor => sensor.profile === 21);
+        const office = saved.sensors.find(sensor => sensor.profile === 10);
+        air.name = "Air monitor";
+        air.settings.displayOrder = '["SOUNDPEAK_DBA","TEMPERATURE_F","LUMINOSITY_LX","CO2_PPM"]';
+        air.alerts.push({ type: "sound", enabled: true }, { type: "luminosity", enabled: true });
+        office.settings.displayOrder = '["LUMINOSITY_LX"]';
+        saved.settings.SENSOR_ORDER = JSON.stringify([air.sensor, office.sensor, tag.sensor, saunaId, SENSOR]);
+        storage.setItem("api-state-v1", JSON.stringify(saved));
+        storage.setItem("settings", JSON.stringify(saved.settings));
+        storage.setItem("sensors", JSON.stringify(saved.sensors));
+
+        const sensors = (await api.getAllSensorsAsync()).data.sensors;
+        const byId = new Map(sensors.map(sensor => [sensor.sensor, sensor]));
+        expect(byId.has(saunaId)).toBe(false);
+        expect(sensors.filter(sensor => sensor.name === "Warehouse storage")).toHaveLength(1);
+        const settings = (await api.request("/settings")).data.settings;
+        const order = JSON.parse(settings.SENSOR_ORDER);
+        expect(order).toHaveLength(sensors.length);
+        expect(order.slice(0, 2)).toEqual([office.sensor, SENSOR]);
+        expect(order.slice(-2)).toEqual([tag.sensor, air.sensor]);
+        expect(storage.getItem("settings")).toBeNull();
+        expect(storage.getItem("sensors")).toBeNull();
+        expect(byId.get(air.sensor).name).toBe("Air monitor");
+        expect(byId.get(air.sensor).settings.displayOrder).toBe('["TEMPERATURE_F","CO2_PPM"]');
+        expect(byId.get(air.sensor).alerts.map(alert => alert.type)).toEqual(["temperature"]);
+        expect(byId.get(office.sensor).settings.displayOrder).toBe('["CO2_PPM","TEMPERATURE_C","HUMIDITY_0"]');
+        expect(byId.get(SENSOR).settings.description).toBe("Keep my notes");
+        expect((await api.getAllSensorsAsync()).data.sensors).toEqual(sensors);
+
+        const claimedId = "A0:00:00:00:00:01";
+        await api.claim(claimedId, "New tag");
+        const updatedOrder = JSON.parse((await api.request("/settings")).data.settings.SENSOR_ORDER);
+        expect(updatedOrder).toEqual([...order.slice(0, -2), claimedId, tag.sensor, air.sensor]);
+    });
+
     it("persists sensor edits, alerts, notes, uploads, and simulated shares across API instances", async () => {
         const api = new NetworkApi();
         await new Promise(resolve => api.updateSensorData(SENSOR, { name: "My demo room", offsetTemperature: 2 }, resolve));
@@ -249,8 +318,13 @@ describe("demo API integration", () => {
         await api.shareAsync(SENSOR, "friend@example.com");
         const upload = await new Promise(resolve => api.prepareUpload(SENSOR, "image/jpeg", resolve));
         await new Promise((resolve, reject) => api.uploadImage(upload.data.uploadURL, "image/jpeg", "data:image/jpeg;base64,ZGVtbw==", resolve, reject));
+        // Earlier sessions saved the old plan with the edited sensor.
+        const saved = JSON.parse(storage.getItem("api-state-v1"));
+        saved.sensors.find(item => item.sensor === SENSOR).subscription = { subscriptionName: "Demo", maxHistoryDays: 90 };
+        storage.setItem("api-state-v1", JSON.stringify(saved));
         const sensors = (await new NetworkApi().getAllSensorsAsync()).data.sensors;
         const sensor = sensors.find(item => item.sensor === SENSOR);
+        expect(sensor.subscription).toEqual((await api.getSubscription()).data.subscriptions[0]);
         expect(sensor.name).toBe("My demo room");
         expect(sensor.settings.description).toBe("Demo notes");
         expect(sensor.settings.defaultDisplayOrder).toBe("false");
@@ -293,6 +367,38 @@ describe("demo API integration", () => {
         expect(remove).not.toHaveBeenCalled();
     });
 
+    it("allows 50 owned sensors in addition to sensors shared with the demo account", async () => {
+        const api = new NetworkApi();
+        const sensors = (await api.getAllSensorsAsync()).data.sensors;
+        const owned = sensors.filter(sensor => sensor.owner === api.getUser().email);
+        for (let i = owned.length; i < 50; i++) {
+            const id = `A0:00:00:00:00:${i.toString(16).padStart(2, "0").toUpperCase()}`;
+            expect((await api.claim(id, "Extra sensor")).result).toBe("success");
+        }
+        const nextId = "A0:00:00:00:01:00";
+        expect((await api.claim(nextId, "Next sensor")).code).toBe("ER_CLAIM_COUNT_REACHED");
+        await new Promise(resolve => api.unclaim(SENSOR, true, resolve));
+        expect((await api.claim(nextId, "Next sensor")).result).toBe("success");
+        expect((await api.getAsync(nextId, NOW - DAY, NOW, { limit: 1 })).data.subscription.subscriptionName).toBe("Business Starter");
+    });
+
+    it("enforces both sharing limits and releases capacity when a share is removed", async () => {
+        const api = new NetworkApi();
+        await new Promise(resolve => api.unshare(SENSOR, "household@example.com", resolve));
+        const sensors = (await api.getAllSensorsAsync()).data.sensors;
+        const owned = sensors.filter(sensor => sensor.owner === api.getUser().email);
+        for (const { sensor } of owned.slice(0, 8)) {
+            for (let i = 0; i < 10; i++) {
+                expect((await api.shareAsync(sensor, `user${i}@example.com`)).result).toBe("success");
+            }
+        }
+        expect((await api.shareAsync(owned[0].sensor, "user0@example.com")).result).toBe("success");
+        expect((await api.shareAsync(owned[0].sensor, "extra@example.com")).code).toBe("ER_SENSOR_SHARE_COUNT_REACHED");
+        expect((await api.shareAsync(owned[8].sensor, "extra@example.com")).code).toBe("ER_SHARE_COUNT_REACHED");
+        await new Promise(resolve => api.unshare(owned[0].sensor, "user0@example.com", resolve));
+        expect((await api.shareAsync(owned[8].sensor, "extra@example.com")).result).toBe("success");
+    });
+
     it("rejects cancellation and unsupported account actions without falling through to fetch", async () => {
         const api = new NetworkApi();
         const controller = new AbortController();
@@ -322,7 +428,7 @@ describe("demo API integration", () => {
         expect(result.data.measurements).toHaveLength(1);
         expect(result.data.picture).toBe("/demo/backgrounds/living-room.webp");
         const history = await publicApi.getHistory(SENSOR, NOW - DAY, NOW);
-        expect(history.data.measurements).toHaveLength(24 * 12);
+        expect(history.data.measurements).toHaveLength(24 * 60);
         window.history.replaceState(null, "", "/");
         expect(appPath("/compare")).toBe("/compare");
         expect(new NetworkApi().getUserKey()).toBe("staging_user");

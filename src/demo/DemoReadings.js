@@ -47,32 +47,6 @@ function daylight(timestamp) {
     return low + (high - low) * fraction * fraction * (3 - 2 * fraction);
 }
 
-function saunaSession(timestamp) {
-    const day = Math.floor(timestamp / DAY);
-    let heat = 0;
-    let steam = 0;
-    for (let date = day - 1; date <= day; date++) {
-        if (random(date, 140) > 0.65) continue;
-        const start = date * DAY + (17.8 + random(date, 141) * 1.5) * HOUR;
-        const elapsed = (timestamp - start) / HOUR;
-        if (elapsed < 0) continue;
-        const duration = 1.5 + random(date, 142) * 0.9;
-        heat += (0.85 + random(date, 143) * 0.25)
-            * (1 - Math.exp(-Math.min(elapsed, duration) / 0.45))
-            * Math.exp(-Math.max(0, elapsed - duration) / 1.2);
-        // Water on the stones creates brief humidity bursts only during a session.
-        for (let pour = 0; pour < 6; pour++) {
-            const at = 0.65 + pour * 0.24 + random(date, 150 + pour) * 0.1;
-            const age = elapsed - at;
-            if (at < duration && age >= 0) {
-                steam += (0.7 + random(date, 160 + pour) * 0.6)
-                    * (1 - Math.exp(-age / 0.015)) * Math.exp(-age / 0.09);
-            }
-        }
-    }
-    return { heat, steam };
-}
-
 function coolingCycle(timestamp, minutes, seed) {
     const cycle = timestamp / (minutes * 60) + 0.3 * drift(timestamp, 2 * HOUR, seed);
     const phase = cycle - Math.floor(cycle);
@@ -80,8 +54,7 @@ function coolingCycle(timestamp, minutes, seed) {
         : (Math.exp(-4 * (phase - 0.68) / 0.32) - Math.exp(-4)) / (1 - Math.exp(-4));
 }
 
-// Plausible synthetic household readings, not recorded measurements. Shared
-// weather drives every sensor; room activity adds local changes and sensor noise.
+// Shared weather and local activity drive each sample's synthetic readings.
 export function demoReadings(profile, timestamp) {
     const weather = drift(timestamp, 3 * DAY, 11);
     const front = drift(timestamp, 14 * HOUR, 12);
@@ -101,8 +74,6 @@ export function demoReadings(profile, timestamp) {
     let co2 = 440 + 590 * occupancy + 100 * cooking - 170 * airing + 12 * roomDrift + 3 * noise;
     let voc = 65 + 60 * occupancy + 145 * cooking - 25 * airing + 5 * roomDrift;
     let nox = 1 + 12 * cooking;
-    let light = 2 + 650 * sun + 95 * evening + 30 * morning + 2 * noise;
-    let sound = 29 + 7 * occupancy + 9 * cooking + 2 * drift(timestamp, 600, 121);
 
     switch (profile) {
         case 1: { // Bedroom: gradual overnight warming, morning ventilation.
@@ -124,12 +95,6 @@ export function demoReadings(profile, timestamp) {
                 + event(timestamp, 18, 0.1, 0.03, 0.3, 90);
             temperature = 2.6 + 1.7 * cooling + 1.8 * door + 0.07 * roomDrift + 0.025 * noise;
             humidity = 57 + 5 * cooling + 10 * door + roomDrift;
-            break;
-        }
-        case 4: { // Sauna: occasional evening sessions, dry heat and short steam bursts.
-            const { heat, steam } = saunaSession(timestamp);
-            temperature = 21 + 65 * heat - 0.8 * steam + 0.15 * roomDrift + 0.04 * noise;
-            humidity = 42 * Math.exp(-1.6 * heat) + 25 * steam + 0.4 * roomDrift;
             break;
         }
         case 5: { // Freezer: colder cycling, with occasional automatic defrost.
@@ -171,8 +136,6 @@ export function demoReadings(profile, timestamp) {
             particles = 2 + 0.5 * roomDrift;
             voc = 55 + 45 * work + 3 * roomDrift;
             nox = 1;
-            light = 5 + 450 * sun + 280 * work;
-            sound = 27 + 7 * work + noise;
             break;
         }
         case 11: { // Nursery: steady heating, overnight occupancy and daytime naps.
@@ -184,11 +147,9 @@ export function demoReadings(profile, timestamp) {
             particles = 1.5 + 0.4 * roomDrift;
             voc = 50 + 25 * sleep;
             nox = 1;
-            light = 3 + 180 * sun;
-            sound = 26 + 8 * morning + 6 * evening + noise;
             break;
         }
-        case 12: { // Kitchen: concentrated cooking emissions and hood noise.
+        case 12: { // Kitchen: concentrated cooking emissions.
             const meal = cooking + event(timestamp, 7.5, 0.2, 0.05, 0.35, 250);
             temperature = 21 + 1.7 * meal + 0.25 * roomDrift;
             humidity = 44 + 9 * meal + roomDrift;
@@ -196,8 +157,6 @@ export function demoReadings(profile, timestamp) {
             co2 = 450 + 260 * occupancy + 220 * meal;
             voc = 65 + 220 * meal + 5 * roomDrift;
             nox = 1 + 25 * meal;
-            light = 5 + 400 * sun + 240 * meal + 90 * occupancy;
-            sound = 30 + 20 * meal + 4 * occupancy + noise;
             break;
         }
         case 13: { // Garage: weather exposure amplified briefly by opening the door.
@@ -241,8 +200,6 @@ export function demoReadings(profile, timestamp) {
             co2 = 435 + 260 * project;
             voc = 60 + 90 * project + 180 * finish;
             nox = 1;
-            light = 5 + 200 * sun + 500 * project;
-            sound = 29 + 35 * project + 2 * noise;
             break;
         }
         case 19: { // Meeting room: repeated occupancy peaks with ventilation between.
@@ -255,8 +212,13 @@ export function demoReadings(profile, timestamp) {
             particles = 2 + meeting + 0.3 * roomDrift;
             voc = 55 + 70 * meeting;
             nox = 1;
-            light = 5 + 300 * sun + 350 * meeting;
-            sound = 27 + 18 * meeting + noise;
+            break;
+        }
+        case 22: { // Warehouse: cool, humid air enters through the loading doors during deliveries.
+            const delivery = event(timestamp, 8.5, 0.5, 0.12, 0.8, 330)
+                + event(timestamp, 14.5, 0.4, 0.12, 0.8, 335, 0.8);
+            temperature = 18.5 + 0.55 * weather + 0.35 * sun - 1.7 * delivery + 0.14 * roomDrift;
+            humidity = 48 + 2.2 * weather + 6 * delivery + 0.6 * roomDrift;
             break;
         }
         default: // Living room: stable heating, people, cooking and open windows.
@@ -269,7 +231,7 @@ export function demoReadings(profile, timestamp) {
     particles = Math.max(0.5, particles);
     return {
         temperature,
-        humidity: clamp(humidity, profile === 4 ? 5 : 20, 98),
+        humidity: clamp(humidity, 20, 98),
         pressure: 101300 + 1150 * weather + 380 * front + 8 * drift(timestamp, 1800, 122),
         pm1: particles * 0.7,
         pm25: particles,
@@ -278,10 +240,6 @@ export function demoReadings(profile, timestamp) {
         co2: Math.max(420, co2),
         voc: clamp(voc, 1, 500),
         nox: clamp(nox, 1, 500),
-        light: Math.max(0, light),
-        sound,
-        soundAvg: sound - 3 - Math.abs(noise),
-        soundMax: sound + 5 + 10 * Math.abs(noise) + 8 * cooking,
         rssi: -50 - (profile % 5) * 7 + Math.round(2 * roomDrift + 2 * noise),
     };
 }

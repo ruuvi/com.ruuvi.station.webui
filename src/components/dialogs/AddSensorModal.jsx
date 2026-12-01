@@ -8,7 +8,7 @@ import notify from "../../utils/notify";
 import RDialog from "./RDialog";
 import { pinFieldProps } from "../ui/pin-field";
 import { addNewlines } from "../../TextHelper";
-import { appPath } from "../../utils/env";
+import { appPath, isDemoRoute } from "../../utils/env";
 
 const MAC_LENGTH = 12
 
@@ -74,7 +74,9 @@ function MacAddressForm({ t, open }) {
                 }, 1000)
                 return
             } else if (res.result === "error") {
-                notify.error(t(`UserApiError.${res.code}`))
+                const fallback = isDemoRoute() && res.code === "ER_CLAIM_COUNT_REACHED"
+                    ? "You've reached the sensor limit for your plan." : undefined
+                notify.error(t(`UserApiError.${res.code}`, fallback))
             }
         } catch (e) {
             logger.error("add sensor failed", e)
