@@ -14,7 +14,7 @@ export default function DemoBanner() {
     return (
         <Flex
             as="aside"
-            aria-label={t("demo_mode", "Demo mode")}
+            aria-label={t("demo_mode")}
             direction={{ base: "column", sm: "row" }}
             align={{ base: "flex-start", sm: "center" }}
             justify="space-between"
@@ -29,16 +29,16 @@ export default function DemoBanner() {
             css={{ "& :focus-visible": { outline: "2px solid white !important", outlineOffset: "2px" } }}
         >
             <Box>
-                <Text fontWeight="bold">{t("demo_mode", "Demo mode")}</Text>
+                <Text fontWeight="bold">{t("demo_mode")}</Text>
                 <Text>
-                    {t("demo_description", "Explore 3 years of sample data and try changing the settings. Your changes are temporary.")}{" "}
+                    {t("demo_description")}{" "}
                     <Button variant="link" color="#00c7ba" fontWeight="bold" cursor="pointer" onClick={resetDemo}>
-                        {t("demo_reset", "Reset demo")}
+                        {t("demo_reset")}
                     </Button>
                 </Text>
             </Box>
             <Button asChild cursor="pointer">
-                <a href="https://ruuvi.com" target="_blank" rel="noopener noreferrer">{t("demo_shop", "Shop")}</a>
+                <a href="https://ruuvi.com" target="_blank" rel="noopener noreferrer">{t("demo_shop")}</a>
             </Button>
         </Flex>
     );
