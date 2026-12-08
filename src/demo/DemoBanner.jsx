@@ -30,7 +30,7 @@ export default function DemoBanner() {
         >
             <Box>
                 <Text fontWeight="bold">{t("demo_mode")}</Text>
-                <Text>
+                <Text fontSize="14px" fontWeight="normal" lineHeight={1.5}>
                     {t("demo_description")}{" "}
                     <Button variant="link" color="#00c7ba" fontWeight="bold" cursor="pointer" onClick={resetDemo}>
                         {t("demo_reset")}
