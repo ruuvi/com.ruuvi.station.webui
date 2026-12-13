@@ -232,6 +232,17 @@ function Sensor(props) {
             }
         }
 
+        function publishPage(page) {
+            const stateData = dataRef.current;
+            const measurements = mergeHistoryMeasurements(stateData?.measurements || [], page.measurements);
+            const newData = { ...(stateData || page), measurements: trimMeasurements(measurements) };
+            dataRef.current = newData;
+            setData(newData);
+        }
+
+        // Show the first demo page immediately. Decode subsequent pages in small
+        // chunks, but only merge and redraw the growing history once at the end.
+        let pendingDemoMeasurements;
         function applyResponse(resp) {
             if (controller.signal.aborted) return false;
             if (isThrottled(resp)) {
@@ -243,12 +254,9 @@ function Sensor(props) {
                 Object.keys(currentSensor).filter(x => x.startsWith("offset")).forEach(x => {
                     resp.data[x] = currentSensor[x];
                 });
-                const d = parse(resp.data);
-                const stateData = dataRef.current;
-                const measurements = mergeHistoryMeasurements(stateData?.measurements || [], d.measurements);
-                const newData = { ...(stateData || d), measurements: trimMeasurements(measurements) };
-                dataRef.current = newData;
-                setData(newData);
+                const page = parse(resp.data);
+                if (pendingDemoMeasurements) pendingDemoMeasurements.push(...page.measurements);
+                else publishPage(page);
                 return true;
             } else if (resp.result === "error") {
                 if (resp.code) {
@@ -298,8 +306,10 @@ function Sensor(props) {
                 const nextUntil = initialLoad && resp.result === "success" && resp.data.sensor === currentSensor.sensor
                     ? nextHistoryPage(resp.data, since, until, paginationSize) : null;
                 if (applyResponse(resp)) {
-                    if (nextUntil !== null) await load(nextUntil);
-                    else historyResumeRef.current = null;
+                    if (nextUntil !== null) {
+                        if (isDemoRoute()) pendingDemoMeasurements ??= [];
+                        await load(nextUntil);
+                    } else historyResumeRef.current = null;
                 }
             }
             await load(resume?.until ?? getRangeEnd());
@@ -311,6 +321,8 @@ function Sensor(props) {
         } finally {
             // An old request must not change the new load's state or timer.
             if (!controller.signal.aborted) {
+                // Keep completed pages even if the next one needs to be retried.
+                if (pendingDemoMeasurements?.length) publishPage({ measurements: pendingDemoMeasurements });
                 isLoadingRef.current = false;
                 setLoading(false);
                 latestDataUpdateRef.current = setTimeout(() => loadDataRef.current(), refreshDelay);

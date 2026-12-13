@@ -3,6 +3,7 @@ import UplotReact from 'uplot-react';
 import 'uplot/dist/uPlot.min.css';
 import pjson from '../../../package.json';
 import NetworkApi from "../../NetworkApi";
+import { isDemoRoute } from "../../utils/env";
 import decoder from "../../decoder/decode";
 import { ruuviTheme } from "../../themes";
 import { Box, Spinner } from "@chakra-ui/react";
@@ -122,6 +123,7 @@ function CompareView(props) {
             setLoading(true)
             props.isLoading(true)
             setSensorData([])
+            const demo = isDemoRoute();
 
             for (const sensor of sensors) {
                 // Check if cancelled
@@ -176,7 +178,8 @@ function CompareView(props) {
                         allMeasurements.push(...newMeasurements);
 
                         // Store metadata from first response
-                        if (!sensorMeta) {
+                        const firstPage = !sensorMeta;
+                        if (firstPage) {
                             let { measurements: _measurements, ...meta } = data.data;
                             sensorMeta = meta;
                         }
@@ -187,6 +190,10 @@ function CompareView(props) {
                         else if (data.data.fromCache) until = data.data.measurements[data.data.measurements.length - 1].timestamp;
                         else if (returndDataLength >= pjson.settings.dataFetchPaginationSize) until = data.data.measurements[data.data.measurements.length - 1].timestamp;
                         else stop = true
+
+                        // Only sort and publish the first and last demo pages per sensor.
+                        // On cancellation, include all readings fetched so far.
+                        if (demo && !firstPage && !stop && since < until && !props.cancelRef?.current) continue;
 
                         // Sort ascending and build sensor data object
                         allMeasurements.sort((a, b) => a.timestamp - b.timestamp);

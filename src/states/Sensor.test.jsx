@@ -1,7 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NetworkApi from "../NetworkApi";
 import PublicSensorApi from "../PublicSensorApi";
 import pjson from "../../package.json";
@@ -73,28 +73,60 @@ it("loads initial history once without duplicating readings", async () => {
     expect(timestamps()).toEqual([now - 1]);
 });
 
-it("enables demo export once the oldest page of the selected history has arrived", async () => {
+describe("demo history", () => {
     const path = window.location.pathname;
-    window.history.replaceState(null, "", "/demo");
-    try {
+    beforeEach(() => {
+        window.history.replaceState(null, "", "/demo");
+    });
+    afterEach(() => {
+        sessionStorage.removeItem("ruuvi-demo:graph_from");
+        window.history.replaceState(null, "", path);
+    });
+
+    it("previews the first demo page and publishes all readings before enabling export", async () => {
         sensor.subscription.maxHistoryDays = 1096;
         await render();
         const exportButton = Array.from(container.querySelectorAll("button")).find(button => button.textContent.trim() === "Export");
         expect(exportButton.disabled).toBe(false);
         let finishPage;
-        api.mockResolvedValueOnce(response([now - 1], { nextUp: now - 86400 }))
+        api.mockResolvedValueOnce(response([now - 1, now - 60], { nextUp: now - 86400 }))
+            .mockResolvedValueOnce(response([now - 86400], { nextUp: now - 172800 }))
             .mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }));
         await act(async () => observed.changeRange(1095 * 24));
+        expect(timestamps()).toEqual([now - 1, now - 60]);
         expect(exportButton.disabled).toBe(true);
         const start = Date.UTC(2023, 8, 10, 12) / 1000;
         expect(api.mock.calls.at(-1)[1]).toBe(start);
         await act(async () => finishPage(response([start])));
         expect(exportButton.disabled).toBe(false);
-        expect(timestamps()).toEqual([now - 1, start]);
-    } finally {
-        sessionStorage.removeItem("ruuvi-demo:graph_from");
-        window.history.replaceState(null, "", path);
-    }
+        expect(timestamps()).toEqual([now - 1, now - 60, now - 86400, start]);
+    });
+
+    it("discards buffered demo pages when a different range takes over", async () => {
+        let finishPage;
+        api.mockResolvedValueOnce(response([now - 1], { nextUp: now - 60 }))
+            .mockResolvedValueOnce(response([now - 120], { nextUp: now - 180 }))
+            .mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }));
+        await render();
+        const signal = api.mock.calls.at(-1)[4];
+        api.mockResolvedValueOnce(response([now - 1, now - 60]));
+        await act(async () => observed.changeRange(1));
+        expect(signal.aborted).toBe(true);
+        await act(async () => finishPage(response([now - 240])));
+        expect(timestamps()).toEqual([now - 1, now - 60]);
+    });
+
+    it("keeps buffered demo readings when resuming an interrupted load", async () => {
+        api.mockResolvedValueOnce(response([now - 1], { nextUp: now - 60 }))
+            .mockResolvedValueOnce(response([now - 120], { nextUp: now - 180 }))
+            .mockResolvedValueOnce({ result: "error", code: "ER_THROTTLED" })
+            .mockResolvedValueOnce(response([now - 240]));
+        await render();
+        expect(timestamps()).toEqual([now - 1, now - 120]);
+        await act(async () => vi.advanceTimersByTimeAsync(60000));
+        expect(api.mock.calls.at(-1)[2]).toBe(now - 180);
+        expect(timestamps()).toEqual([now - 1, now - 120, now - 240]);
+    });
 });
 
 it.each([true, false])("shows readings without graph controls or history requests at zero days (public: %s)", async (isPublic) => {
@@ -202,8 +234,10 @@ it("keeps fixed custom-range history when time passes", async () => {
 it("does not start a refresh while history pagination is pending", async () => {
     let resolve;
     api.mockImplementationOnce(async () => response([now - 1], { nextUp: now - 100 }))
+        .mockResolvedValueOnce(response([now - 120], { nextUp: now - 150 }))
         .mockImplementation(() => new Promise(r => { resolve = r; }));
     await render();
+    expect(timestamps()).toEqual([now - 1, now - 120]);
     const calls = api.mock.calls.length;
     await act(async () => vi.advanceTimersByTimeAsync(120000));
     expect(api).toHaveBeenCalledTimes(calls);

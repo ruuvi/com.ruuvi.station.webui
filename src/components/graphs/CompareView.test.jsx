@@ -29,6 +29,29 @@ afterEach(() => {
 });
 const render = () => act(async () => root.render(<Provider><CompareView {...props} /></Provider>));
 
+it.each([true, false])("buffers intermediate comparison pages only in the demo (demo: %s)", async demo => {
+    const path = window.location.pathname;
+    if (demo) window.history.replaceState(null, "", "/demo/compare");
+    try {
+        let finishPage;
+        props.sensors = ["a", "b"];
+        api.mockResolvedValueOnce(page([190], { nextUp: 180 }))
+            .mockResolvedValueOnce(page([170], { nextUp: 160 }))
+            .mockImplementationOnce(() => new Promise(resolve => { finishPage = resolve; }))
+            .mockResolvedValueOnce(page([185]));
+        await render();
+        expect(UplotReact.mock.lastCall[0].data[0]).toEqual(demo ? [190] : [170, 190]);
+
+        await act(async () => finishPage(page([150])));
+        const sensors = props.setData.mock.lastCall[0];
+        expect(sensors.map(s => s.measurements.map(m => m.timestamp))).toEqual([[150, 170, 190], [185]]);
+        expect(UplotReact.mock.lastCall[0].data[0]).toEqual([150, 170, 185, 190]);
+        expect(props.isLoading).toHaveBeenLastCalledWith(false);
+    } finally {
+        window.history.replaceState(null, "", path);
+    }
+});
+
 it("keeps the selected time axis when an empty page precedes cached history on reload", async () => {
     let finishCacheRead;
     api.mockResolvedValueOnce(page([], { nextUp: 190 }))
