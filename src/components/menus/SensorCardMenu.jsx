@@ -26,7 +26,8 @@ const SensorCardMenu = ({
     const menuItems = useMemo(
         () => [
             { key: "history", label: "history_view", action: "navigate" },
-            { key: "settings", label: "settings_and_alerts", action: "navigate" },
+            { key: "settings", label: "settings", action: "navigate" },
+            { key: "alerts", label: "alerts", action: "navigate" },
             { key: "change_background", label: "change_background", action: "uploadBg" },
             { key: "rename", label: "rename", action: "rename" },
             {

@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useState } from "react";
 import {
     IconButton,
     Box,
@@ -22,6 +22,8 @@ import {
 } from "../../utils/alertHelper";
 import { visibilityCodes } from "../../utils/cloudTranslator";
 import { getAlert, getLatestReading, sensorHasData } from "../../utils/sensorHelper";
+
+const ALERTS_ACCORDION = "1";
 
 const collapseText = {
     fontFamily: "montserrat",
@@ -72,7 +74,12 @@ function SensorSettings(props) {
     const { t, sensor, router, latestReading, mainSensorFields, isShared, updateAlert, setGraphKey, onEditName, onEditNotes, onEditVisibility, onMakePublicClick, onOffsetClick, onRemoveClick } = props;
 
     // v3 accordions are keyed by string values; keep persisting plain indexes.
-    const openAccordionsRef = useRef((Store.getOpenAccordions() || [0]).map(String));
+    const [initialOpenAccordions] = useState(() => {
+        const open = (Store.getOpenAccordions() || [0]).map(String);
+        const target = new URLSearchParams(router.location.search).get("scrollTo");
+        if (target === "alerts" && !open.includes(ALERTS_ACCORDION)) open.push(ALERTS_ACCORDION);
+        return open;
+    });
 
     const sensorSubscription = sensor?.subscription;
     const hasData = sensorHasData(sensor);
@@ -82,7 +89,12 @@ function SensorSettings(props) {
     return (
         <Box id="settings">
             <div style={{ height: "20px" }} />
-            <Accordion.Root multiple defaultValue={openAccordionsRef.current} onValueChange={d => Store.setOpenAccordions(d.value.map(Number))}>
+            <Accordion.Root
+                multiple
+                ids={{ itemTrigger: value => value === ALERTS_ACCORDION ? "alerts" : undefined }}
+                defaultValue={initialOpenAccordions}
+                onValueChange={d => Store.setOpenAccordions(d.value.map(Number))}
+            >
                 <Accordion.Item value="0">
                     <Accordion.ItemTrigger style={accordionButton} _hover={{}}>
                         <AccordionText>{t("general")}</AccordionText>
@@ -203,7 +215,7 @@ function SensorSettings(props) {
                     </Accordion.ItemBody>
                         </Accordion.ItemContent>
                 </Accordion.Item>
-                <Accordion.Item value="1">
+                <Accordion.Item value={ALERTS_ACCORDION}>
                     <Accordion.ItemTrigger style={accordionButton} _hover={{}}>
                         <AccordionText>{t("alerts")}</AccordionText>
                         <Accordion.ItemIndicator><ChevronDownIcon /></Accordion.ItemIndicator>

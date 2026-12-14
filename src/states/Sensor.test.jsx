@@ -30,9 +30,9 @@ const response = (timestamps, extra = {}) => ({ result: "success", data: {
     sensor: "test-sensor", measurements: timestamps.map(reading), ...extra,
 } });
 let root, container, api, sensor;
-const render = async (props = {}) => {
+const render = async (props = {}, url = "/") => {
     await act(async () => {
-        root.render(<MemoryRouter><Provider><Sensor sensor={sensor} {...props} /></Provider></MemoryRouter>);
+        root.render(<MemoryRouter initialEntries={[url]}><Provider><Sensor sensor={sensor} {...props} /></Provider></MemoryRouter>);
     });
 };
 const flush = async () => { await act(async () => {}); };
@@ -64,6 +64,17 @@ afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     localStorage.clear();
+});
+
+it.each(["settings", "alerts"])("scrolls to %s and expands Alerts only when requested", async (target) => {
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    await render({}, `/test-sensor?scrollTo=${target}`);
+    const element = document.getElementById(target);
+    Object.defineProperty(element, "offsetTop", { value: 850 });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 850, behavior: "smooth" });
+    expect(document.getElementById("alerts").getAttribute("aria-expanded")).toBe(String(target === "alerts"));
 });
 
 it("loads initial history once without duplicating readings", async () => {

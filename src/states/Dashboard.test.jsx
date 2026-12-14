@@ -61,7 +61,8 @@ afterEach(() => {
 });
 
 function LocationProbe() {
-    return <output data-testid="location">{useLocation().pathname}</output>;
+    const { pathname, search } = useLocation();
+    return <output data-testid="location">{pathname}{search}</output>;
 }
 
 it("keeps cached sensor cards visible during a disconnect and clears the notice on retry", async () => {
@@ -82,7 +83,7 @@ it("keeps cached sensor cards visible during a disconnect and clears the notice 
     }
 });
 
-async function openSensorMenu(action, inputMode = "pointer") {
+async function selectSensorMenuItem(action, inputMode = "pointer") {
     await act(async () => {
         root.render(
             <MemoryRouter>
@@ -108,6 +109,10 @@ async function openSensorMenu(action, inputMode = "pointer") {
         await act(async () => item.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse" })));
         await act(async () => item.click());
     }
+}
+
+async function openSensorMenu(action, inputMode) {
+    await selectSensorMenuItem(action, inputMode);
     // Menu cleanup and dialog focus run after the click. The dialog must stay open.
     await act(async () => new Promise(resolve => setTimeout(resolve, 100)));
     expect(container.querySelector('[data-testid="location"]').textContent).toBe("/");
@@ -115,6 +120,11 @@ async function openSensorMenu(action, inputMode = "pointer") {
     expect(dialog).toBeTruthy();
     return dialog;
 }
+
+it.each(["settings", "alerts"])("links to %s from the sensor menu", async (target) => {
+    await selectSensorMenuItem(target);
+    expect(container.querySelector('[data-testid="location"]').textContent).toBe(`/sensor1?scrollTo=${target}`);
+});
 
 describe.each(["image_view", "simple_view"])("Dashboard sensor menu (%s)", (cardType) => {
     beforeEach(() => localStorage.setItem("dashboard_card_type", cardType));
