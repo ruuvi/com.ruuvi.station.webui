@@ -13,7 +13,7 @@
     "uploadImageCacheTimeoutMs": 5000
   },
   "private": true,
-  "packageManager": "pnpm@11.3.0",
+  "packageManager": "pnpm@11.29.1",
   "dependencies": {
     "@chakra-ui/react": "^3.37.0",
     "@emotion/react": "^11.14.0",
@@ -28,7 +28,7 @@
     "react-i18next": "^17.0.13",
     "react-icons": "^5.7.0",
     "react-range": "^1.10.0",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.7",
     "typeface-montserrat": "^1.1.13",
     "typeface-mulish": "^1.1.13",
     "typeface-oswald": "^1.1.13",
@@ -40,14 +40,14 @@
     "@eslint/js": "^10.0.1",
     "@vitejs/plugin-react": "^6.1.1",
     "baseline-browser-mapping": "^2.11.21",
-    "eslint": "^10.8.1",
+    "eslint": "^10.17.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.12.0",
     "jsdom": "^30.0.1",
     "prettier": "^3.9.6",
-    "vite": "^8.2.2",
-    "vitest": "^4.1.11"
+    "vite": "^8.2.6",
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "start": "vite",
