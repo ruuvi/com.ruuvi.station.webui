@@ -78,3 +78,22 @@ it("reuses the sensor view's inclusive cursors for consecutive cached pages", as
     expect(api.mock.calls.map(call => call[2])).toEqual([200, 189, 100]);
     expect(UplotReact.mock.lastCall[0].data[0]).toEqual([100, 101, 189, 190, 200]);
 });
+
+it("accepts consecutive zooms, preserves the range on setData and resets on the first double click", async () => {
+    api.mockResolvedValueOnce(page([190, 160, 110]));
+    await render();
+    const { data, options } = UplotReact.mock.lastCall[0];
+    const chart = { data };
+    const range = (from, to) => {
+        let result;
+        act(() => { result = options.scales.x.range(chart, from, to); });
+        return result;
+    };
+    options.hooks.setData[0](chart);
+    expect(range(110, 190)).toEqual([100, 200]);
+    expect(range(120.5, 180.5)).toEqual([120.5, 180.5]);
+    expect(range(130, 170)).toEqual([130, 170]);
+    options.hooks.setData[0](chart);
+    expect(range(110, 190)).toEqual([130, 170]);
+    expect(range(110, 190)).toEqual([100, 200]);
+});

@@ -1,135 +1,59 @@
 import { useCallback, useRef, useState } from "react";
 
-/**
- * Shared uPlot zoom bookkeeping for Graph and CompareView.
- *
- * uPlot reports zoom changes through the scale `range` functions. Those
- * callbacks cannot tell a user zoom reset (double click / pinch out) apart
- * from a full-range recalculation caused by a chart re-create or setData,
- * so this hook tracks where the last range request came from and restores
- * the stored zoom when the recalculation was not user-initiated.
- *
- * Returns stable `xRange`/`yRange` functions for the uPlot scale options,
- * an `onTouchZoom` callback for UplotTouchZoomPlugin, and the currently
- * committed x zoom (undefined when not zoomed).
- */
+// uPlot requests the full extent both on setData and on double click. Mark
+// actual data updates so rendering new statistics never swallows the next
+// drag or reset. Keep React out of the per-frame pinch path.
 export default function useGraphZoom({ dataKey, getXRange, hasFixedRange = true }) {
-    const [zoom, setZoomState] = useState(undefined);
-    const s = useRef({
-        zoom: undefined,          // committed x zoom [from, to]
-        yZoom: undefined,         // committed y zoom [from, to]
-        touchZoom: undefined,     // pending touch zoom [from, to], or "reset"
-        isTouchZooming: false,
-        wasTouchZooming: false,
-        fromComponentUpdate: false,
-        dataKeyChanged: false,
-        prevDataKey: dataKey,
-    }).current;
-
-    // A render means the chart may get re-created or receive new data, which
-    // re-runs the range functions with full-range extents; they should then
-    // restore the stored zoom instead of treating it as a user reset.
-    s.fromComponentUpdate = true;
-    s.getXRange = getXRange;
-    s.hasFixedRange = hasFixedRange;
-    if (s.prevDataKey !== dataKey) {
-        s.dataKeyChanged = true;
-        s.prevDataKey = dataKey;
+    const [zoom, setZoom] = useState();
+    const state = useRef({}).current;
+    state.getXRange = getXRange;
+    state.hasFixedRange = hasFixedRange;
+    if (state.dataKey !== dataKey) {
+        state.dataKey = dataKey;
+        state.yZoom = undefined;
     }
 
-    const setZoom = useCallback((z) => {
-        s.zoom = z;
-        setZoomState(z);
-    }, [s]);
+    const onData = useCallback(() => {
+        state.restoring = true;
+    }, [state]);
 
-    const onTouchZoom = useCallback((isZooming) => {
-        s.isTouchZooming = isZooming;
-        s.wasTouchZooming = true;
-    }, [s]);
+    const onTouchZoom = useCallback(active => {
+        state.pinching = active;
+        if (!active) {
+            // The final scale is already applied. Publish it now, even when
+            // there is no further redraw until the next gesture.
+            const y = state.touchChart?.scales.y;
+            if (y) state.yZoom = state.zoom ? [y.min, y.max] : undefined;
+            state.touchChart = undefined;
+            setZoom(state.zoom);
+        }
+    }, [state]);
 
-    const xRange = useCallback((_u, fromX, toX) => {
-        const fullRange = s.getXRange();
-        if (!s.hasFixedRange) return fullRange;
-        // uPlot passes null extents for empty data, including while older pages load.
-        if (!Number.isFinite(fromX) || !Number.isFinite(toX)) return s.zoom || fullRange;
+    const xRange = useCallback((u, from, to) => {
+        const full = state.getXRange();
+        const restoring = state.restoring;
+        state.restoring = false;
+        if (!state.hasFixedRange) return full;
+        if (restoring || !Number.isFinite(from) || !Number.isFinite(to)) return state.zoom || full;
 
-        if (s.isTouchZooming) {
-            // if zoom is close enough to the full x range, assume fully zoomed out
-            if (Math.abs(fromX - fullRange[0]) < 1 && Math.abs(toX - fullRange[1]) < 1) {
-                s.touchZoom = "reset";
-            } else {
-                s.touchZoom = [fromX, toX];
-            }
-            return [fromX, toX];
-        }
+        const times = u?.data[0];
+        const reset = state.pinching
+            ? Math.abs(from - full[0]) < 1 && Math.abs(to - full[1]) < 1
+            : !times?.length || (from === times[0] && (times.length === 1 || to === times.at(-1)));
 
-        if (s.wasTouchZooming) {
-            if (s.touchZoom) {
-                if (s.touchZoom === "reset") {
-                    s.touchZoom = undefined;
-                    s.yZoom = undefined;
-                    setZoom(undefined);
-                    return fullRange;
-                }
-                setZoom(s.touchZoom);
-                s.touchZoom = undefined;
-            }
-            s.wasTouchZooming = false;
-            if (s.zoom && s.fromComponentUpdate) {
-                s.fromComponentUpdate = false;
-                return s.zoom;
-            }
-            if (!s.fromComponentUpdate && Number.isInteger(fromX) && Number.isInteger(toX)) {
-                s.yZoom = undefined;
-                setZoom(undefined);
-                return fullRange;
-            }
-            return [fromX, toX];
+        state.zoom = reset ? undefined : [from, to];
+        if (state.pinching) state.touchChart = u;
+        else {
+            state.yZoom = undefined;
+            setZoom(state.zoom);
         }
+        return state.zoom || full;
+    }, [state]);
 
-        if (s.zoom && s.fromComponentUpdate) {
-            s.fromComponentUpdate = false;
-            return s.zoom;
-        }
+    const yRange = useCallback((_u, from, to) => {
+        if (state.pinching) return [from, to];
+        return state.yZoom || [from - 0.5, to + 0.5];
+    }, [state]);
 
-        // Integer extents mean uPlot snapped to the full data range: treat it
-        // as a zoom reset unless the shown data key just changed.
-        if (Number.isInteger(fromX) && Number.isInteger(toX)) {
-            if (s.dataKeyChanged) {
-                s.dataKeyChanged = false;
-                return s.zoom || fullRange;
-            }
-            s.yZoom = undefined;
-            setZoom(undefined);
-            return fullRange;
-        }
-        setZoom([fromX, toX]);
-        return [fromX, toX];
-    }, [s, setZoom]);
-
-    const yRange = useCallback((_u, fromY, toY) => {
-        if (s.yZoom && s.fromComponentUpdate) {
-            s.fromComponentUpdate = false;
-            return s.yZoom;
-        }
-        if (s.isTouchZooming) {
-            return [fromY, toY];
-        }
-        if (s.wasTouchZooming) {
-            s.yZoom = [fromY, toY];
-            return [fromY, toY];
-        }
-        if (s.dataKeyChanged) {
-            s.yZoom = undefined;
-        }
-        if (s.yZoom && !s.fromComponentUpdate) {
-            return s.yZoom;
-        }
-        if (!s.fromComponentUpdate && fromY !== undefined && toY !== undefined) {
-            s.yZoom = undefined;
-        }
-        return [fromY - 0.5, toY + 0.5];
-    }, [s]);
-
-    return { zoom, setZoom, xRange, yRange, onTouchZoom };
+    return { zoom, xRange, yRange, onData, onTouchZoom };
 }

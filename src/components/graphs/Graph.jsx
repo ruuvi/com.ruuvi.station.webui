@@ -14,69 +14,9 @@ import Store from "../../Store";
 import drawDataGapLines from "./uplotHooks/drawDataGapLines";
 import useGraphZoom from "./useGraphZoom";
 import useContainerDimensions from "./useContainerDimensions";
+import { buildGraphData, calculateStats, seriesPoints } from "./graphData";
 import { makeXAxis, makeYAxis } from "./graphAxes";
 const UplotReact = React.lazy(() => import('uplot-react'));
-
-// Gaps of at least this many seconds are drawn as dashed lines, and points
-// with no neighbor within it are drawn as isolated points.
-const GAP_LIMIT_SECONDS = 3600;
-
-// Converts raw measurements into uPlot data [timestamps, values] in the
-// currently selected unit, with null markers inserted into time gaps so
-// uPlot breaks the line. Also returns the minimum value (for the alert
-// gradient) and the indexes of isolated points (for the draw hooks).
-function buildGraphData(data, dataKey, unitKey) {
-    if (!data || !data.length) return { data: [[], []], dataMin: Number.POSITIVE_INFINITY, isolated: [] };
-
-    const unitHelper = getUnitHelper(dataKey);
-    const points = [];
-    for (let i = 0; i < data.length; i++) {
-        const x = data[i];
-        if (x.parsed && x.parsed[dataKey] !== undefined) {
-            points.push(x);
-        }
-    }
-    points.sort((a, b) => a.timestamp - b.timestamp);
-
-    const timestamps = [];
-    const values = [];
-    let dataMin = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        const maybeTemp = dataKey === "humidity" ? p.parsed.temperature : undefined;
-        const value = unitKey && unitHelper.valueWithUnit // e.g. humidity absolute, voc mg/m3 etc.
-            ? unitHelper.valueWithUnit(p.parsed[dataKey], unitKey, maybeTemp)
-            : unitHelper.value(p.parsed[dataKey], maybeTemp);
-
-        if (i > 0 && p.timestamp - points[i - 1].timestamp >= GAP_LIMIT_SECONDS) {
-            timestamps.push(points[i - 1].timestamp + GAP_LIMIT_SECONDS);
-            values.push(null);
-        }
-        timestamps.push(p.timestamp);
-        values.push(value);
-        if (value !== null && value < dataMin) dataMin = value;
-    }
-
-    return { data: [timestamps, values], dataMin, isolated: findIsolatedPoints(timestamps, values) };
-}
-
-// Indexes of points whose nearest non-null neighbors are all at least
-// GAP_LIMIT_SECONDS away; these get special rendering since the normal
-// line drawing would leave them invisible.
-function findIsolatedPoints(timestamps, values) {
-    const nonNull = [];
-    for (let i = 0; i < values.length; i++) {
-        if (values[i] !== null) nonNull.push(i);
-    }
-    const isolated = [];
-    for (let k = 0; k < nonNull.length; k++) {
-        const i = nonNull[k];
-        const left = k > 0 ? timestamps[i] - timestamps[nonNull[k - 1]] : Number.POSITIVE_INFINITY;
-        const right = k < nonNull.length - 1 ? timestamps[nonNull[k + 1]] - timestamps[i] : Number.POSITIVE_INFINITY;
-        if (Math.min(left, right) >= GAP_LIMIT_SECONDS) isolated.push(i);
-    }
-    return isolated;
-}
 
 // Alert limits converted to the currently selected unit.
 function getAlertRange(alert) {
@@ -203,7 +143,7 @@ function drawIsolatedPointAreas(u, meta) {
     ctx.restore();
 }
 
-// Draws dots for isolated points (when the dot setting is off) and the
+// Draws isolated points even when regular dots are hidden, and the
 // horizontal alert limit lines.
 function drawIsolatedPointsAndAlertLines(u, si, meta) {
     if (si !== 1) return; // only data series
@@ -216,7 +156,7 @@ function drawIsolatedPointsAndAlertLines(u, si, meta) {
     const xd = u.data[0];
     const yd = u.data[1];
 
-    if (!meta.showDots) {
+    if (meta.isolated.length && !s.points.show(u, si, ...s.idxs)) {
         for (const i of meta.isolated) {
             if (yd[i] === null || yd[i] === undefined) continue;
             if (u.scales.x.min > xd[i] || u.scales.x.max < xd[i]) continue;
@@ -256,46 +196,6 @@ function drawIsolatedPointsAndAlertLines(u, si, meta) {
     }
 
     ctx.restore();
-}
-
-// Time-weighted stats over the (possibly zoomed) visible data.
-function calculateStats(graphData, zoom, decimals) {
-    const [timestamps, values] = graphData;
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    let sum = 0;
-    let count = 0;
-    let weightedSum = 0;
-    let totalTime = 0;
-    let prevTs = null;
-    let prevVal = null;
-
-    for (let i = 0; i < timestamps.length; i++) {
-        const value = values[i];
-        if (value === null) continue;
-        if (zoom && (timestamps[i] < zoom[0] || timestamps[i] > zoom[1])) continue;
-
-        if (value < min) min = value;
-        if (value > max) max = value;
-        sum += value;
-        count++;
-
-        if (prevTs !== null) {
-            const timeDiff = timestamps[i] - prevTs;
-            weightedSum += ((value + prevVal) / 2) * timeDiff;
-            totalTime += timeDiff;
-        }
-        prevTs = timestamps[i];
-        prevVal = value;
-    }
-
-    if (count === 0) return { min: null, max: null, avg: null };
-
-    let avg = totalTime > 0 ? weightedSum / totalTime : sum / count;
-    const factor = Math.pow(10, decimals);
-    avg = Math.round(avg * factor) / factor;
-
-    return { min, max, avg };
 }
 
 function DataInfo({ graphData, zoom, t, type }) {
@@ -350,7 +250,7 @@ function Graph(props) {
         return [from / 1000, to ? to / 1000 : new Date().getTime() / 1000];
     }, []);
 
-    const { zoom, xRange, yRange, onTouchZoom } = useGraphZoom({
+    const { zoom, xRange, yRange, onData, onTouchZoom } = useGraphZoom({
         dataKey,
         getXRange,
         hasFixedRange: !cardView && !!(props.from && props.to),
@@ -363,12 +263,10 @@ function Graph(props) {
         unitSig = getUnitHelper(dataKey).unit || "";
         if (dataKey === "humidity") unitSig += "|" + getUnitHelper("temperature").unit;
     } catch { /* no unit helper for this key */ }
-    const dataSig = `${props.data?.length ?? 0}:${props.data?.[0]?.timestamp ?? ""}`;
-
     const { data: graphData, dataMin, isolated } = useMemo(
         () => buildGraphData(props.data, dataKey, unitKey),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [dataSig, unitSig, dataKey, unitKey]
+        [props.data, unitSig, dataKey, unitKey]
     );
 
     const [alertMin, alertMax] = getAlertRange(alert);
@@ -383,7 +281,6 @@ function Graph(props) {
     const drawMeta = useRef({});
     drawMeta.current = {
         isolated,
-        showDots,
         fill: ruuviTheme.graph[colorFillVar][colorMode],
         stroke: ruuviTheme.graph.stroke[colorMode],
         alertEnabled: !!(alert && alert.enabled),
@@ -432,7 +329,7 @@ function Graph(props) {
                 label: props.dataName || t(dataKey),
                 class: "graphLabel",
                 spanGaps: false,
-                points: { show: showDots, size: 3, fill: ruuviTheme.graph.stroke[colorMode] },
+                points: seriesPoints(showDots, ruuviTheme.graph.stroke[colorMode]),
                 width: 1,
                 fill: (u) => {
                     const m = drawMeta.current;
@@ -442,6 +339,7 @@ function Graph(props) {
                 value: (_, rawValue) => localeNumber(rawValue),
             }],
             hooks: {
+                setData: [onData],
                 drawClear: [
                     (u) => drawIsolatedPointAreas(u, drawMeta.current),
                 ],

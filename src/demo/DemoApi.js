@@ -159,15 +159,23 @@ function makeSample(profile, id = sampleId(profile + 1)) {
     return { ...makeSensor(id, name, profile, air), picture };
 }
 
-// Encode real Ruuvi packets so graphs, offsets, unit conversions, statistics,
-// and exports use the same decoder and rendering pipeline as live readings.
-function measurement(sensor, timestamp) {
-    const readings = demoReadings(sensor.profile, timestamp);
-    const { temperature, humidity, pressure } = readings;
+// Header and MAC are constant for a whole page. Only the encoded string
+// escapes, so each reading can reuse the same packet buffer.
+function makePacket(sensor) {
     const bytes = new Uint8Array(sensor.air ? 44 : 28);
     bytes.set([bytes.length - 1, 0xff, 0x99, 0x04, sensor.air ? 0xe1 : 0x05]);
+    bytes.set(sensor.sensor.split(":").map(byte => parseInt(byte, 16)), sensor.air ? 38 : 22);
     const view = new DataView(bytes.buffer);
     const u16 = (offset, value) => view.setUint16(offset, Math.round(value));
+    return { bytes, view, u16, hex: new Array(bytes.length) };
+}
+
+// Encode real Ruuvi packets so graphs, offsets, unit conversions, statistics,
+// and exports use the same decoder and rendering pipeline as live readings.
+function measurement(sensor, timestamp, packet = makePacket(sensor)) {
+    const readings = demoReadings(sensor.profile, timestamp);
+    const { temperature, humidity, pressure } = readings;
+    const { bytes, view, u16, hex } = packet;
     view.setInt16(5, Math.round(temperature * 200));
     u16(7, humidity * 400);
     u16(9, pressure - 50000);
@@ -196,11 +204,11 @@ function measurement(sensor, timestamp) {
         bytes[19] = status.movementCounter;
         u16(20, Math.floor(timestamp / 60) % 65535);
     }
-    bytes.set(sensor.sensor.split(":").map(byte => parseInt(byte, 16)), sensor.air ? 38 : 22);
+    for (let i = 0; i < bytes.length; i++) hex[i] = HEX_BYTES[bytes[i]];
     return {
         timestamp,
         rssi: readings.rssi,
-        data: Array.from(bytes, byte => HEX_BYTES[byte]).join(""),
+        data: hex.join(""),
     };
 }
 
@@ -228,15 +236,16 @@ export function demoHistory(id, since, until, { mode = "mixed", limit = 100000, 
     if (sort !== "asc") ranges.reverse();
 
     const measurements = [];
+    const packet = makePacket(sensor);
     // `until` is exclusive: callers paginate using the oldest returned timestamp.
     for (const [from, to, step] of ranges) {
         if (sort === "asc") {
             for (let ts = Math.ceil(from / step) * step; ts < to && measurements.length < count; ts += step) {
-                measurements.push(measurement(sensor, ts));
+                measurements.push(measurement(sensor, ts, packet));
             }
         } else {
             for (let ts = Math.ceil(to / step) * step - step; ts >= from && measurements.length < count; ts -= step) {
-                measurements.push(measurement(sensor, ts));
+                measurements.push(measurement(sensor, ts, packet));
             }
         }
     }

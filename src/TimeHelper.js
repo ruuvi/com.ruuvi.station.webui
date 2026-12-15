@@ -23,13 +23,25 @@ export function secondsToUserDateString(seconds) {
     return new Date(seconds * 1000).toLocaleString(navigator.language || "fi-FI")
 }
 
+// Axis ticks are formatted on every zoom frame. Reuse the two formatters
+// until the browser's preferred language changes.
+let tickLocale, dateFormat, timeFormat;
+function prepareTickFormats() {
+    const locale = navigator.language || "fi-FI";
+    if (tickLocale === locale) return;
+    dateFormat = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit" });
+    timeFormat = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+    tickLocale = locale;
+}
+
 export function date2digits(ts) {
-    var d = new Date(ts * 1000);
-    return d.toLocaleDateString(navigator.language || "fi-FI", { day: '2-digit', month: '2-digit' });
+    prepareTickFormats();
+    return dateFormat.format(ts * 1000);
 }
 
 export function time2digits(ts) {
     var d = new Date(ts * 1000);
     if (d.getHours() === 0 && d.getMinutes() === 0) return date2digits(ts);
-    return d.toLocaleTimeString(navigator.language || "fi-FI", { hour: '2-digit', minute: '2-digit' }).replace(" ", "").toLocaleLowerCase();
+    prepareTickFormats();
+    return timeFormat.format(d).replace(/\s/, "").toLocaleLowerCase();
 }

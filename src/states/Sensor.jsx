@@ -232,7 +232,7 @@ function Sensor(props) {
             }
         }
 
-        // Show the first readings immediately. Merge fast cached pages together
+        // Show the first readings immediately. Merge fast consecutive pages
         // so we don't sort and redraw the entire history for every cache hit.
         const demo = isDemoRoute();
         let pendingMeasurements = [];
@@ -263,7 +263,8 @@ function Sensor(props) {
                     resp.data[x] = currentSensor[x];
                 });
                 const page = parse(resp.data);
-                if (!isPublic && (demo || page.fromCache) && dataRef.current?.measurements.length) {
+                if (!isPublic && (demo || page.fromCache || page.measurements.length >= paginationSize) &&
+                    dataRef.current?.measurements.length) {
                     pendingMeasurements.push(...page.measurements);
                     // A network request may follow the cached pages. Don't hide
                     // completed readings while waiting for it.

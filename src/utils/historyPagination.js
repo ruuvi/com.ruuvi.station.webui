@@ -16,6 +16,18 @@ export function nextHistoryPage(data, since, until, pageSize) {
 }
 
 export function mergeHistoryMeasurements(previous, incoming) {
+    // Previous results are already unique and newest first. Whole pages of
+    // older history and live updates normally fit at either end without
+    // rebuilding a timestamp map and sorting the entire range.
+    if (!incoming.length) return previous;
+    const newest = incoming[0].timestamp;
+    const oldest = incoming[incoming.length - 1].timestamp;
+    const append = !previous.length || newest < previous[previous.length - 1].timestamp;
+    if ((append || oldest > previous[0].timestamp) &&
+        incoming.every((reading, i) => i === 0 || reading.timestamp < incoming[i - 1].timestamp)) {
+        return append ? previous.concat(incoming) : incoming.concat(previous);
+    }
+
     const byTimestamp = new Map(previous.map(reading => [reading.timestamp, reading]));
     for (const reading of incoming) byTimestamp.set(reading.timestamp, reading);
     return Array.from(byTimestamp.values()).sort((a, b) => b.timestamp - a.timestamp);

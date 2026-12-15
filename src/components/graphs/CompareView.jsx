@@ -18,6 +18,7 @@ import drawDataGapLines from "./uplotHooks/drawDataGapLines";
 import uPlot from "uplot";
 import useGraphZoom from "./useGraphZoom";
 import useContainerDimensions from "./useContainerDimensions";
+import { seriesPoints } from "./graphData";
 import { makeXAxis, makeYAxis } from "./graphAxes";
 
 function getGraphColor(idx) {
@@ -134,8 +135,25 @@ function CompareView(props) {
 
                 let until = props.to
                 let since = props.from;
-                let allMeasurements = [];
+                const allMeasurements = [];
                 let sensorMeta = null;
+                let lastPublished = 0;
+                let pending = false;
+                function publish() {
+                    allMeasurements.sort((a, b) => a.timestamp - b.timestamp);
+                    const next = {
+                        ...sensorMeta,
+                        measurements: allMeasurements.slice(),
+                        sensor: sensorMeta.sensor || sensor,
+                        latestTimestamp: allMeasurements.at(-1)?.timestamp,
+                    };
+                    setSensorData(current => current.some(item => item.sensor === sensor)
+                        ? current.map(item => item.sensor === sensor ? next : item)
+                        : [...current, next]);
+                    lastPublished = performance.now();
+                    pending = false;
+                }
+
                 while (until !== null && since <= until) {
                     // Check if cancelled
                     if (props.cancelRef?.current) {
@@ -172,11 +190,11 @@ function CompareView(props) {
                         }
 
                         // Accumulate with push instead of concat (avoids quadratic copying)
+                        const hadReadings = allMeasurements.length > 0;
                         allMeasurements.push(...newMeasurements);
 
                         // Store metadata from first response
-                        const firstPage = !sensorMeta;
-                        if (firstPage) {
+                        if (!sensorMeta) {
                             let { measurements: _measurements, ...meta } = data.data;
                             sensorMeta = meta;
                         }
@@ -185,39 +203,16 @@ function CompareView(props) {
                         // view so its cached pages are exact hits here too.
                         until = nextHistoryPage(data.data, since, until, pjson.settings.dataFetchPaginationSize);
 
-                        // Only sort and publish the first and last demo pages per sensor.
-                        // On cancellation, include all readings fetched so far.
-                        if (demo && !firstPage && until !== null && !props.cancelRef?.current) continue;
-
-                        // Sort ascending and build sensor data object
-                        allMeasurements.sort((a, b) => a.timestamp - b.timestamp);
-
-                        let d = {
-                            ...sensorMeta,
-                            measurements: allMeasurements.slice(),
-                            sensor: sensorMeta.sensor || sensor,
-                            latestTimestamp: allMeasurements.length ? allMeasurements[allMeasurements.length - 1].timestamp : undefined,
-                        };
-
-                        setSensorData((s) => {
-                            if (!s) s = [];
-                            let updated = false;
-                            const newData = s.map(item => {
-                                if (item.sensor === sensor) {
-                                    updated = true;
-                                    return d;
-                                }
-                                return item;
-                            });
-
-                            if (!updated) {
-                                newData.push(d);
-                            }
-
-                            return newData;
-                        });
+                        // Joining every sensor's full data on every page is costly.
+                        // Preview the first page, then group rapidly arriving pages.
+                        const largePage = data.data.measurements.length >= pjson.settings.dataFetchPaginationSize;
+                        const rapid = (data.data.fromCache || largePage) && performance.now() - lastPublished < 100;
+                        if (hadReadings && (demo || rapid)) pending = true;
+                        else publish();
                     } else break;
                 }
+                // Also keep the last group on cancellation or a failed request.
+                if (pending) publish();
             }
 
             setLoading(false);
@@ -240,7 +235,7 @@ function CompareView(props) {
         return [from, to || new Date().getTime() / 1000];
     }, []);
 
-    const { xRange, yRange, onTouchZoom } = useGraphZoom({
+    const { xRange, yRange, onData, onTouchZoom } = useGraphZoom({
         dataKey: fullDataKey,
         getXRange,
         hasFixedRange: !!(props.from && props.to),
@@ -271,7 +266,7 @@ function CompareView(props) {
             ...sensorData.map((x, i) => {
                 return {
                     label: x.name || x.sensor,
-                    points: { show: showDots, size: 3, fill: getGraphColor(i) },
+                    points: seriesPoints(showDots, getGraphColor(i)),
                     class: "graphLabel",
                     spanGaps: false,
                     stroke: getGraphColor(i),
@@ -283,6 +278,7 @@ function CompareView(props) {
             x: { range: xRange },
         },
         hooks: {
+            setData: [onData],
             drawSeries: [(u, si) => drawDataGapLines(u, si, getGraphColor(si - 1))],
         },
         axes: [
