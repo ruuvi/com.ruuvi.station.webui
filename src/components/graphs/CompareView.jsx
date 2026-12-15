@@ -4,6 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import pjson from '../../../package.json';
 import NetworkApi from "../../NetworkApi";
 import { isDemoRoute } from "../../utils/env";
+import { nextHistoryPage } from "../../utils/historyPagination";
 import decoder from "../../decoder/decode";
 import { ruuviTheme } from "../../themes";
 import { Box, Spinner } from "@chakra-ui/react";
@@ -135,16 +136,12 @@ function CompareView(props) {
                 let since = props.from;
                 let allMeasurements = [];
                 let sensorMeta = null;
-                let stop = false
-                for (; ;) {
+                while (until !== null && since <= until) {
                     // Check if cancelled
                     if (props.cancelRef?.current) {
                         break;
                     }
 
-                    if (since >= until || stop) {
-                        break;
-                    }
                     let data = await new NetworkApi().getAsync(sensor, since, until, { limit: pjson.settings.dataFetchPaginationSize });
                     if (data.result === "success") {
                         let newMeasurements = data.data.measurements.filter((item) => {
@@ -184,16 +181,13 @@ function CompareView(props) {
                             sensorMeta = meta;
                         }
 
-                        // Update pagination cursor
-                        let returndDataLength = data.data.measurements.length;
-                        if (data.data.nextUp) until = data.data.nextUp;
-                        else if (data.data.fromCache) until = data.data.measurements[data.data.measurements.length - 1].timestamp;
-                        else if (returndDataLength >= pjson.settings.dataFetchPaginationSize) until = data.data.measurements[data.data.measurements.length - 1].timestamp;
-                        else stop = true
+                        // Use the same inclusive page boundaries as the sensor
+                        // view so its cached pages are exact hits here too.
+                        until = nextHistoryPage(data.data, since, until, pjson.settings.dataFetchPaginationSize);
 
                         // Only sort and publish the first and last demo pages per sensor.
                         // On cancellation, include all readings fetched so far.
-                        if (demo && !firstPage && !stop && since < until && !props.cancelRef?.current) continue;
+                        if (demo && !firstPage && until !== null && !props.cancelRef?.current) continue;
 
                         // Sort ascending and build sensor data object
                         allMeasurements.sort((a, b) => a.timestamp - b.timestamp);
@@ -222,7 +216,7 @@ function CompareView(props) {
 
                             return newData;
                         });
-                    }
+                    } else break;
                 }
             }
 

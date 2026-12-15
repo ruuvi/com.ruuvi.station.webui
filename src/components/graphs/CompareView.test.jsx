@@ -69,3 +69,12 @@ it("keeps the selected time axis when an empty page precedes cached history on r
     act(() => { axis = options.scales.x.range(null, data[0][0], data[0].at(-1)); });
     expect(axis).toEqual([props.from, props.to]);
 });
+
+it("reuses the sensor view's inclusive cursors for consecutive cached pages", async () => {
+    api.mockResolvedValueOnce(page([200, 190], { fromCache: true }))
+        .mockResolvedValueOnce(page([189, 101], { fromCache: true }))
+        .mockResolvedValueOnce(page([100], { fromCache: true }));
+    await render();
+    expect(api.mock.calls.map(call => call[2])).toEqual([200, 189, 100]);
+    expect(UplotReact.mock.lastCall[0].data[0]).toEqual([100, 101, 189, 190, 200]);
+});

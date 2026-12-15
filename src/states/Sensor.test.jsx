@@ -316,6 +316,34 @@ it("assembles paginated history through a cached segment before resuming polling
     expect(timestamps()).toEqual([now + 59, now - 1, now - 120, now - 180]);
 });
 
+it("shows the first cached page immediately and publishes buffered pages while the network is pending", async () => {
+    let finish;
+    api.mockResolvedValueOnce(response([], { nextUp: now - 1 }))
+        .mockResolvedValueOnce(response([now - 1], { fromCache: true }))
+        .mockResolvedValueOnce(response([now - 120], { fromCache: true }))
+        .mockResolvedValueOnce(response([now - 180], { fromCache: true }))
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await render();
+    expect(timestamps()).toEqual([now - 1]);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(timestamps()).toEqual([now - 1, now - 120, now - 180]);
+    await act(async () => finish(response([now - 240])));
+    expect(timestamps()).toEqual([now - 1, now - 120, now - 180, now - 240]);
+});
+
+it("discards pending cached readings when a different range replaces the request", async () => {
+    let finish;
+    api.mockResolvedValueOnce(response([now - 30], { fromCache: true }))
+        .mockResolvedValueOnce(response([now - 120], { fromCache: true }))
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+        .mockResolvedValueOnce(response([now - 1, now - 10]));
+    await render();
+    await act(async () => observed.changeRange(1));
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    await act(async () => finish(response([now - 180])));
+    expect(timestamps()).toEqual([now - 1, now - 10]);
+});
+
 it("uses only the public API and stops after a short page", async () => {
     api.mockResolvedValueOnce(response(Array.from({ length: pjson.settings.dataFetchPaginationSize }, (_, i) => now - i - 1)));
     await render({ isPublic: true });

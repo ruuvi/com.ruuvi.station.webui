@@ -232,17 +232,25 @@ function Sensor(props) {
             }
         }
 
+        // Show the first readings immediately. Merge fast cached pages together
+        // so we don't sort and redraw the entire history for every cache hit.
+        const demo = isDemoRoute();
+        let pendingMeasurements = [];
+        let publishTimer;
         function publishPage(page) {
+            clearTimeout(publishTimer);
+            publishTimer = undefined;
+            if (controller.signal.aborted || (!page && !pendingMeasurements.length)) return;
             const stateData = dataRef.current;
-            const measurements = mergeHistoryMeasurements(stateData?.measurements || [], page.measurements);
+            let incoming = page?.measurements ?? pendingMeasurements;
+            if (page && pendingMeasurements.length) incoming = pendingMeasurements.concat(incoming);
+            pendingMeasurements = [];
+            const measurements = mergeHistoryMeasurements(stateData?.measurements || [], incoming);
             const newData = { ...(stateData || page), measurements: trimMeasurements(measurements) };
             dataRef.current = newData;
             setData(newData);
         }
 
-        // Show the first demo page immediately. Decode subsequent pages in small
-        // chunks, but only merge and redraw the growing history once at the end.
-        let pendingDemoMeasurements;
         function applyResponse(resp) {
             if (controller.signal.aborted) return false;
             if (isThrottled(resp)) {
@@ -255,8 +263,12 @@ function Sensor(props) {
                     resp.data[x] = currentSensor[x];
                 });
                 const page = parse(resp.data);
-                if (pendingDemoMeasurements) pendingDemoMeasurements.push(...page.measurements);
-                else publishPage(page);
+                if (!isPublic && (demo || page.fromCache) && dataRef.current?.measurements.length) {
+                    pendingMeasurements.push(...page.measurements);
+                    // A network request may follow the cached pages. Don't hide
+                    // completed readings while waiting for it.
+                    if (!demo) publishTimer ??= setTimeout(publishPage, 100);
+                } else publishPage(page);
                 return true;
             } else if (resp.result === "error") {
                 if (resp.code) {
@@ -306,10 +318,8 @@ function Sensor(props) {
                 const nextUntil = initialLoad && resp.result === "success" && resp.data.sensor === currentSensor.sensor
                     ? nextHistoryPage(resp.data, since, until, paginationSize) : null;
                 if (applyResponse(resp)) {
-                    if (nextUntil !== null) {
-                        if (isDemoRoute()) pendingDemoMeasurements ??= [];
-                        await load(nextUntil);
-                    } else historyResumeRef.current = null;
+                    if (nextUntil !== null) await load(nextUntil);
+                    else historyResumeRef.current = null;
                 }
             }
             await load(resume?.until ?? getRangeEnd());
@@ -320,9 +330,8 @@ function Sensor(props) {
             }
         } finally {
             // An old request must not change the new load's state or timer.
+            publishPage();
             if (!controller.signal.aborted) {
-                // Keep completed pages even if the next one needs to be retried.
-                if (pendingDemoMeasurements?.length) publishPage({ measurements: pendingDemoMeasurements });
                 isLoadingRef.current = false;
                 setLoading(false);
                 latestDataUpdateRef.current = setTimeout(() => loadDataRef.current(), refreshDelay);

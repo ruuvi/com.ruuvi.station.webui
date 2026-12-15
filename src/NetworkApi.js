@@ -201,13 +201,20 @@ class NetworkApi {
             return respData;
         }
 
-        // Cache in the background (don't await — avoids Safari IndexedDB
-        // hangs blocking the return of already-fetched data)
-        cache.saveSegment(mac, mode, until, respData.data).catch(() => {});
-
-        if (closestCache && respData.data.measurements.length < paginationSize) {
-            respData.data.nextUp = since;
+        let pageToCache = respData.data;
+        if (pageToCache.measurements.length < paginationSize) {
+            if (closestCache) {
+                respData.data.nextUp = since;
+            } else if (Number.isFinite(since) && !Number.isFinite(pageToCache.nextUp)) {
+                // This short page covered the requested lower bound, even if
+                // no reading fell exactly there. Only a wider range needs more.
+                pageToCache = { ...pageToCache, nextUp: Math.ceil(since) - 1 };
+            }
         }
+
+        // Snapshot the continuation cursor too, so a replay rejoins the same
+        // cached page. A stalled IndexedDB write must never block the response.
+        cache.saveSegment(mac, mode, until, pageToCache).catch(() => {});
 
         return respData;
     }

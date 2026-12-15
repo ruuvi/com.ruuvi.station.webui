@@ -27,16 +27,15 @@ function decoder(data) {
             return null;
         }
         var rData = data.substring(companyIndex + 2, data.length);
-        var inBytes = hexToBytes(rData);
         switch (rData.substring(4, 6)) {
             case "03":
                 return df3.parse(rData)
             case "05":
-                return df5.parse(inBytes)
+                return df5.parse(hexToBytes(rData))
             case "06":
-                return df6.parse(inBytes)
+                return df6.parse(hexToBytes(rData))
             case "C5":
-                return dfC5.parse(inBytes)
+                return dfC5.parse(hexToBytes(rData))
             case "E0":
                 return dfE0.parse(hexToBytes(data))
             case "E1":
@@ -72,9 +71,22 @@ function base64ToHex(base64) {
     return result;
 }
 
+// A history page contains tens of thousands of bytes. Decode the two digits
+// directly, without allocating a substring and calling parseInt for each byte.
+const hexDigits = new Int8Array(128).fill(-1);
+for (let i = 0; i < 16; i++) {
+    hexDigits[i.toString(16).charCodeAt(0)] = i;
+    hexDigits[i.toString(16).toUpperCase().charCodeAt(0)] = i;
+}
+
 function hexToBytes(hex) {
-    for (var bytes = [], c = 0; c < hex.length; c += 2)
-        bytes.push(parseInt(hex.substr(c, 2), 16));
+    const bytes = new Array(Math.ceil(hex.length / 2));
+    for (let i = 0; i < hex.length; i += 2) {
+        const high = hexDigits[hex.charCodeAt(i)];
+        const low = hexDigits[hex.charCodeAt(i + 1)];
+        // Preserve the decoder's handling of malformed and odd-length packets.
+        bytes[i / 2] = high >= 0 && low >= 0 ? (high << 4) | low : parseInt(hex.slice(i, i + 2), 16);
+    }
     return bytes;
 }
 

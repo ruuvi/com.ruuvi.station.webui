@@ -1,6 +1,47 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NetworkApi from "./NetworkApi";
 import cache from "./DataCache";
+import { nextHistoryPage } from "./utils/historyPagination";
+
+describe("history cache pagination", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("does not fetch an empty tail after replaying a complete short page", async () => {
+        const api = new NetworkApi();
+        const measurements = Array.from({ length: 100 }, (_, i) => ({ timestamp: 200 - i }));
+        vi.spyOn(api, "request").mockResolvedValue({ result: "success", data: { measurements } });
+        const save = vi.spyOn(cache, "saveSegment");
+        const fresh = await api.getAsync("short", 50, 200);
+        expect(fresh.data.nextUp).toBeUndefined();
+        await save.mock.results[0].value;
+        const hit = await api.getAsync("short", 50, 200);
+        expect(nextHistoryPage(hit.data, 50, 200, 1500)).toBeNull();
+        const wider = await api.getAsync("short", 0, 200);
+        expect(nextHistoryPage(wider.data, 0, 200, 1500)).toBe(49);
+        expect(api.request).toHaveBeenCalledTimes(1);
+    });
+
+    it("replays the continuation cursor and raw measurements when joining cached history", async () => {
+        const api = new NetworkApi();
+        const sensor = "cached-history";
+        const readings = end => Array.from({ length: 100 }, (_, i) => ({
+            timestamp: end - i, rssi: -60, data: "00FF",
+        }));
+        await cache.saveSegment(sensor, "mixed", 100, { sensor, measurements: readings(100) });
+        const save = vi.spyOn(cache, "saveSegment");
+        const request = vi.spyOn(api, "request").mockResolvedValue({
+            result: "success", data: { sensor, measurements: readings(199) },
+        });
+        const fresh = await api.getAsync(sensor, 0, 200);
+        fresh.data.measurements[0].parsed = { temperature: 30 };
+        await save.mock.results[0].value;
+        const hit = await api.getAsync(sensor, 0, 200);
+        expect(hit.data).toEqual({ sensor, measurements: readings(199), nextUp: 100, fromCache: true });
+        const older = await api.getAsync(sensor, 0, hit.data.nextUp);
+        expect(older.data.measurements).toEqual(readings(100));
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+});
 
 describe("request cancellation and cleanup", () => {
     beforeEach(() => vi.useFakeTimers());
