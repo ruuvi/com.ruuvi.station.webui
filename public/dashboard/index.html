@@ -1,21 +1,54 @@
 <html>
-
 <body>
     <script>
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        const isDesktop = !(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
+        const url = new URL(window.location.href);
+
+        const isIOS =
+            /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" &&
+                navigator.maxTouchPoints > 1);
+
+        const isDesktop = !isIOS &&
+            !/Android|webOS|BlackBerry|IEMobile|Opera Mini/i
+                .test(navigator.userAgent);
+
+        const isDevstation = url.hostname.includes("devstation");
+
+        // Extract and validate the sensor MAC address.
+        const match = url.pathname.match(
+            /(?:station|dashboard)\/((?:[0-9A-F]{2}(?::|%3A)){5}[0-9A-F]{2})(?=\/|$)/i
+        );
+
+        const mac = match
+            ? decodeURIComponent(match[1]).toUpperCase()
+            : null;
+
         if (isDesktop) {
-            let isStaging = window.location.href.indexOf("/staging/") !== -1
-            let isDevstation = window.location.href.indexOf("devstation") !== -1
-            window.location.href = `https://${isDevstation ? "devstation" : "station"}.ruuvi.com${isStaging ? "/staging/" : ""}`
+            const host = isDevstation ? "devstation" : "station";
+            let destination = `https://${host}.ruuvi.com/`;
+
+            if (mac) {
+                destination += mac;
+
+                const target = /\/alerts\/?$/.test(url.pathname)
+                    ? "alerts"
+                    : url.searchParams.get("scrollTo");
+
+                if (target === "alerts" || target === "settings") {
+                    destination += `?scrollTo=${target}`;
+                }
+            }
+
+            window.location.replace(destination);
         } else if (isIOS) {
-            // Redirect to the App Store for iOS.
-            window.location.href = 'https://apps.apple.com/us/app/id1384475885';
+            window.location.replace(
+                "https://apps.apple.com/us/app/id1384475885"
+            );
         } else {
-            // Redirect to the Google Play Store for Android.
-            window.location.href = 'market://details?id=com.ruuvi.station';
+            window.location.replace(
+                "https://play.google.com/store/apps/details?id=com.ruuvi.station"
+            );
         }
     </script>
 </body>
-
 </html>
