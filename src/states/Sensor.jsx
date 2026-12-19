@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import logger from "../utils/logger";
 import NetworkApi from '../NetworkApi'
 import PublicSensorApi from '../PublicSensorApi';
@@ -10,7 +10,7 @@ import {
 import 'uplot/dist/uPlot.min.css';
 import Graph from "../components/graphs/Graph";
 import parse from "../decoder/parser";
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../i18n';
 import { getUnitHelper, getUnitSettingFor } from "../UnitHelper";
 import { exportCSV, exportPDF, exportXLSX } from "../utils/export";
 import withRouter from "../utils/withRouter"
@@ -358,7 +358,7 @@ function Sensor(props) {
         }
 
         return () => clearTimeout(scrollTimeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, []);
 
     // One initial load per sensor, with cleanup for all outstanding pages.
@@ -703,4 +703,4 @@ function Sensor(props) {
     );
 }
 
-export default withRouter(withTranslation()(Sensor));
+export default withRouter(withTranslation(Sensor));

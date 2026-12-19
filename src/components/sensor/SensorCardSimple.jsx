@@ -1,4 +1,3 @@
-import React from "react";
 import { Box, Flex, Heading } from "@chakra-ui/react";
 import SmallStats from "./SensorCardStats";
 

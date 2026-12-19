@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
     IconButton,
     Box,
     List,
     Accordion,
 } from "@chakra-ui/react"
-import { MdChevronRight } from "react-icons/md"
+import { MdChevronRight } from "../ui/icons";
 import { ChevronDownIcon } from "../ui/chakra-icons";
 import Store from "../../Store";
 import withRouter from "../../utils/withRouter"

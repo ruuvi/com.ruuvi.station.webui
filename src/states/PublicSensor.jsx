@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import logger from "../utils/logger";
 import { sortSensors } from "../NetworkApi";
 import PublicSensorApi from "../PublicSensorApi";
 import parse from "../decoder/parser";
 import Sensor from "./Sensor";
 import { Box, Spinner, Text, Button } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useTranslation } from "../i18n";
+import { useParams } from "react-router";
 import SensorRefreshNotice from "../components/common/SensorRefreshNotice";
 import { isThrottled, throttleRetryDelay } from "../utils/requestThrottle";
 import pjson from "../../package.json";

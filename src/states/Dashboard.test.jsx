@@ -1,7 +1,7 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router";
 import NetworkApi from "../NetworkApi";
 
 window.matchMedia = window.matchMedia || ((q) => ({

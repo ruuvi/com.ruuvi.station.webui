@@ -1,7 +1,7 @@
 import storage from "../../utils/storage";
 import React, { useMemo } from "react";
 import { Box, Text } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../../i18n";
 import RadioInput from "../common/RadioInput";
 import { getUnitFor, getMaxDecimals, localeNumber } from "../../UnitHelper";
 

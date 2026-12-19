@@ -1,8 +1,6 @@
-import React from 'react';
 import { Button, Menu, Portal } from '@chakra-ui/react';
-import { MdArrowDropDown, MdOpenInNew } from "react-icons/md"
+import { MdArrowDropDown, MdOpenInNew, FaCog } from "../ui/icons";
 import i18next from 'i18next';
-import { FaCog } from 'react-icons/fa';
 import { useColorMode } from '../ui/color-mode';
 
 const SettingsMenu = ({ openSettings }) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Flex, Switch } from "@chakra-ui/react";
 import NetworkApi from "../../NetworkApi";
 

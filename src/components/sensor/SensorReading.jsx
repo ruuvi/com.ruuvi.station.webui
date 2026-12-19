@@ -1,4 +1,3 @@
-import React from "react";
 import {
     IconButton,
     Stat,
@@ -9,8 +8,8 @@ import {
 import { useColorMode } from "../ui/color-mode"
 import { ruuviTheme } from "../../themes";
 import BigValue from "../common/BigValue";
-import { MdInfo, MdClose } from "react-icons/md";
-import { useTranslation } from "react-i18next";
+import { MdInfo, MdClose } from "../ui/icons";
+import { useTranslation } from "../../i18n";
 import { getDisplayValue } from "../../UnitHelper";
 import i18next from "i18next";
 import FormattedText from "../common/FormattedText";

@@ -1,5 +1,4 @@
-import React from "react";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import Settings from "../../states/Settings";
 import RDialog from "./RDialog";
 

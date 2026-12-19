@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
     Button,
     Dialog,
     Box,
     Spinner,
 } from "@chakra-ui/react"
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import { getMaxDecimals, getUnitHelper, localeNumber } from "../../UnitHelper";
 import InputDialog from "./InputDialog";
 import NetworkApi from "../../NetworkApi";

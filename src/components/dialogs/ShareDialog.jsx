@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
     Button,
     Input,
@@ -6,8 +6,8 @@ import {
     Box,
 } from "@chakra-ui/react"
 import { ProgressBar } from "../ui/progress";
-import { useTranslation } from 'react-i18next';
-import { MdClear } from "react-icons/md";
+import { useTranslation } from '../../i18n';
+import { MdClear } from "../ui/icons";
 import NetworkApi from "../../NetworkApi";
 import notify from "../../utils/notify";
 import RDialog from "./RDialog";

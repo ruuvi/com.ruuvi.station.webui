@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,7 @@ window.matchMedia =
         dispatchEvent: () => false,
     }));
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (v) => v }) }));
+vi.mock("../../i18n", () => ({ useTranslation: () => ({ t: (v) => v }) }));
 
 const OffsetDialog = (await import("./OffsetDialog")).default;
 const { Provider } = await import("../ui/provider");

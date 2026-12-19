@@ -1,0 +1,90 @@
+/* Original Latin faces from typeface-mulish 1.1.13. See public/licenses/fonts.txt. */
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local("Mulish Regular "), local("Mulish-Regular"),
+         url("./mulish-latin-400.woff2") format("woff2"),
+         url("./mulish-latin-400.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: local("Mulish Regular italic"), local("Mulish-Regularitalic"),
+         url("./mulish-latin-400italic.woff2") format("woff2"),
+         url("./mulish-latin-400italic.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: local("Mulish Medium "), local("Mulish-Medium"),
+         url("./mulish-latin-500.woff2") format("woff2"),
+         url("./mulish-latin-500.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: local("Mulish SemiBold "), local("Mulish-SemiBold"),
+         url("./mulish-latin-600.woff2") format("woff2"),
+         url("./mulish-latin-600.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: italic;
+    font-weight: 600;
+    font-display: swap;
+    src: local("Mulish SemiBold italic"), local("Mulish-SemiBolditalic"),
+         url("./mulish-latin-600italic.woff2") format("woff2"),
+         url("./mulish-latin-600italic.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("Mulish Bold "), local("Mulish-Bold"),
+         url("./mulish-latin-700.woff2") format("woff2"),
+         url("./mulish-latin-700.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: local("Mulish ExtraBold "), local("Mulish-ExtraBold"),
+         url("./mulish-latin-800.woff2") format("woff2"),
+         url("./mulish-latin-800.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: italic;
+    font-weight: 800;
+    font-display: swap;
+    src: local("Mulish ExtraBold italic"), local("Mulish-ExtraBolditalic"),
+         url("./mulish-latin-800italic.woff2") format("woff2"),
+         url("./mulish-latin-800italic.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Mulish";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: local("Mulish Black "), local("Mulish-Black"),
+         url("./mulish-latin-900.woff2") format("woff2"),
+         url("./mulish-latin-900.woff") format("woff");
+}

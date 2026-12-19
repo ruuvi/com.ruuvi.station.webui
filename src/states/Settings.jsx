@@ -1,5 +1,5 @@
 import storage from "../utils/storage";
-import React, { Component } from "react";
+import { Component } from "react";
 import logger from "../utils/logger";
 import NetworkApi from "../NetworkApi";
 import RadioInput from "../components/common/RadioInput";
@@ -10,7 +10,7 @@ import {
 } from "@chakra-ui/react"
 import { ProgressBar } from "../components/ui/progress"
 import { ChevronDownIcon } from "../components/ui/chakra-icons"
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../i18n';
 import NavClose from "../components/common/NavClose";
 import notify from "../utils/notify";
 import LanguageMenu from '../components/menus/LanguageMenu';
@@ -226,4 +226,4 @@ class Settings extends Component {
     }
 }
 
-export default withTranslation()(Settings);
+export default withTranslation(Settings);

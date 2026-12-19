@@ -1,6 +1,5 @@
-import React from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../../i18n";
 import { AlertWarningIcon } from "../ui/chakra-icons";
 
 export default function SensorRefreshNotice({ status }) {

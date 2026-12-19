@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Button,
     Switch,
@@ -7,9 +7,9 @@ import {
     Text,
     Spinner,
 } from "@chakra-ui/react";
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../../i18n';
 import QRCode from "qrcode";
-import { MdContentCopy, MdCheck, MdFileDownload } from "react-icons/md";
+import { MdContentCopy, MdCheck, MdFileDownload } from "../ui/icons";
 import NetworkApi from "../../NetworkApi";
 import notify from "../../utils/notify";
 import RDialog from "./RDialog";
@@ -221,4 +221,4 @@ const PublicSensorDialog = ({ open, onClose, t, sensor, updateSensor }) => {
     );
 };
 
-export default withTranslation()(PublicSensorDialog);
+export default withTranslation(PublicSensorDialog);

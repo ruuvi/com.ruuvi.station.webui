@@ -1,5 +1,3 @@
-import React from "react";
-
 // The handful of @chakra-ui/icons glyphs the app used before the v3 migration.
 // That package only ships for v2, so the icons are inlined here rather than
 // swapped for lookalikes from react-icons — the shapes and the 1em sizing are

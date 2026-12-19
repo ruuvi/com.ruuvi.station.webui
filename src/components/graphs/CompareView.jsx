@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import UplotReact from 'uplot-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Plot from './Plot';
 import 'uplot/dist/uPlot.min.css';
 import pjson from '../../../package.json';
 import NetworkApi from "../../NetworkApi";
@@ -218,11 +218,11 @@ function CompareView(props) {
             setLoading(false);
             props.isLoading(false);
         })();
-    }, [sensors, props.to, props.from, props.reloadIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [sensors, props.to, props.from, props.reloadIndex]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     useEffect(() => {
         props.setData(sensorData);
-    }, [sensorData]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [sensorData]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     // Latest prop values for the callbacks living inside the memoized uPlot
     // options, which would otherwise close over stale values.
@@ -251,10 +251,8 @@ function CompareView(props) {
     const showDots = Store.getGraphDrawDots()
     const seriesKey = sensorData.map(x => x.name || x.sensor).join("|");
 
-    // uplot-react re-creates the whole chart when anything but width/height
-    // changes in the options, so keep this object as stable as possible;
-    // progressively loaded data then flows through the cheaper setData path.
-    const baseOptions = useMemo(() => ({
+    // Keep options stable so Plot can update data and size in place.
+    const options = useMemo(() => ({
         plugins: [UplotTouchZoomPlugin(getXRange, onTouchZoom)],
         padding: [10, 10, 0, -10],
         series: [
@@ -285,13 +283,8 @@ function CompareView(props) {
             makeXAxis(colorMode),
             makeYAxis(colorMode, { size: 55 }),
         ],
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }), [seriesKey, colorMode, showDots]);
-
-    const options = useMemo(
-        () => ({ ...baseOptions, width, height: 450 }),
-        [baseOptions, width]
-    );
 
     return (
         <div ref={ref}>
@@ -307,10 +300,7 @@ function CompareView(props) {
                     </center>
                 </Box>
                 : (
-                    <UplotReact
-                        options={options}
-                        data={graphData}
-                    />
+                    <Plot options={options} width={width} height={450} data={graphData} />
                 )}
         </div>
     )
@@ -321,10 +311,8 @@ export function EmptyGraph() {
     const { width } = useContainerDimensions(ref)
     const colorMode = useColorMode().colorMode;
     return <div ref={ref}>
-        <UplotReact options={{
+        <Plot width={width} height={450} options={{
             padding: [10, 10, 0, -10],
-            width: width,
-            height: 450,
             series: [
                 {
                     class: "hide"

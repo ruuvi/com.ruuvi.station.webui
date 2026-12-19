@@ -4,10 +4,9 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import logger from './utils/logger';
-import 'typeface-montserrat';
-import 'typeface-mulish';
-import 'typeface-oswald';
-import './i18n';
+import './fonts/montserrat.css';
+import './fonts/mulish.css';
+import './fonts/oswald.css';
 import logo from './img/ruuvi-vector-logo.svg'
 import seriousPhone from './img/with-phone-serious-500.png'
 import { t } from 'i18next';

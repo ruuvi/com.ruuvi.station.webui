@@ -1,0 +1,20 @@
+/* Original Latin faces from typeface-oswald 1.1.13. See public/licenses/fonts.txt. */
+@font-face {
+    font-family: "Oswald";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local("Oswald Regular "), local("Oswald-Regular"),
+         url("./oswald-latin-400.woff2") format("woff2"),
+         url("./oswald-latin-400.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Oswald";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("Oswald Bold "), local("Oswald-Bold"),
+         url("./oswald-latin-700.woff2") format("woff2"),
+         url("./oswald-latin-700.woff") format("woff");
+}

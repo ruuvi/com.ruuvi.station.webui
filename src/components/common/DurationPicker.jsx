@@ -7,9 +7,8 @@ import {
     Separator,
     Flex,
 } from "@chakra-ui/react"
-import { MdArrowDropDown } from "react-icons/md"
-import { AiOutlineCalendar } from "react-icons/ai"
-import { useTranslation } from 'react-i18next';
+import { MdArrowDropDown, AiOutlineCalendar } from "../ui/icons";
+import { useTranslation } from '../../i18n';
 import DatePicker from "./DatePicker";
 import { useState, useEffect } from "react";
 import { clampHistoryRange, historyTimespans as timespans } from "../../utils/historyRange";

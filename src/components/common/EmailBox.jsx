@@ -1,7 +1,6 @@
-import React from 'react';
 import { Box, IconButton } from '@chakra-ui/react';
 import { Tooltip } from '../ui/tooltip';
-import { MdClear } from 'react-icons/md';
+import { MdClear } from "../ui/icons";
 
 export const EmailBox = (props) => {
     return (

@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useBreakpointValue, Box, Button, Dialog, Flex, Grid, Heading, IconButton, Input, Portal, Spinner } from '@chakra-ui/react';
 import { ProgressBar } from '../components/ui/progress';
 import NetworkApi from '../NetworkApi';
-import { MdClear } from 'react-icons/md';
+import { MdClear } from "../components/ui/icons";
 import notify from '../utils/notify';
 import i18next from 'i18next';
 import { addNewlines, addVariablesInString } from "../TextHelper";

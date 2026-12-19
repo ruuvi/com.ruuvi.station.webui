@@ -1,11 +1,11 @@
-import React, { Component } from "react";
+import { Component } from "react";
 import logo from '../img/ruuvi-vector-logo.svg'
 import NetworkApi from '../NetworkApi'
 import { Box, Center, Heading, HStack, Stack, Image, Input, Text, Button, PinInput } from "@chakra-ui/react"
 import { CircleProgress } from "../components/ui/progress"
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../i18n';
 import LanguageMenu from "../components/menus/LanguageMenu";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
 
 const loginText = {
@@ -180,7 +180,7 @@ class SignIn extends Component {
     }
 }
 
-export default withTranslation()((props) => (
+export default withTranslation((props) => (
     <SignIn
         {...props}
         params={useParams()}

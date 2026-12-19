@@ -1,6 +1,6 @@
 import { Box, Switch } from "@chakra-ui/react";
 import React, { Component, Suspense } from "react";
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../../i18n';
 import { getAlertRange, getDisplayValue, getUnitHelper, localeNumber, round } from "../../UnitHelper";
 import EditableText from "../common/EditableText";
 import InputDialog from "../dialogs/InputDialog";
@@ -354,4 +354,4 @@ class AlertItem extends Component {
     }
 }
 
-export default withTranslation()(AlertItem);
+export default withTranslation(AlertItem);

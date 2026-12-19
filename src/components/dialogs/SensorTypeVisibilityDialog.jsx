@@ -13,11 +13,11 @@ import {
     Separator
 } from "@chakra-ui/react";
 import { useColorModeValue } from "../ui/color-mode";
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../../i18n';
 import RDialog from "./RDialog";
 import { DEFAULT_VISIBLE_SENSOR_TYPES, getUnitHelper, getUnitSettingFor } from "../../UnitHelper";
 import SensorCard from "../sensor/SensorCard";
-import { MdAdd, MdClose, MdUnfoldMore } from "react-icons/md";
+import { MdAdd, MdClose, MdUnfoldMore } from "../ui/icons";
 import ConfirmationDialog from "./ConfirmationDialog";
 import NetworkApi from "../../NetworkApi";
 import { visibilityCodes, visibilityFromCloudToWeb, visibilityFromWebToCloud, ORDERED_VISIBILITY_CODES } from "../../utils/cloudTranslator";
@@ -141,7 +141,7 @@ const SensorTypeVisibilityDialog = ({ open, onClose, t, sensor, graphType: _grap
             setVisibleTypes(fallbackTypes);
             setCustomVisibleTypes(fallbackTypes);
         }
-    }, [open, sensor?.sensor]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [open, sensor?.sensor]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     useEffect(() => {
         if (useDefault) {
@@ -149,7 +149,7 @@ const SensorTypeVisibilityDialog = ({ open, onClose, t, sensor, graphType: _grap
         } else {
             setVisibleTypes(customVisibleTypes);
         }
-    }, [useDefault, customVisibleTypes]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [useDefault, customVisibleTypes]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     useEffect(() => {
         visibleTypesRef.current = visibleTypes;
@@ -714,4 +714,4 @@ const SensorTypeVisibilityDialog = ({ open, onClose, t, sensor, graphType: _grap
     );
 };
 
-export default withTranslation()(SensorTypeVisibilityDialog);
+export default withTranslation(SensorTypeVisibilityDialog);

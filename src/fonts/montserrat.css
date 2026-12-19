@@ -1,0 +1,20 @@
+/* Original Latin faces from typeface-montserrat 1.1.13. See public/licenses/fonts.txt. */
+@font-face {
+    font-family: "Montserrat";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("Montserrat Bold "), local("Montserrat-Bold"),
+         url("./montserrat-latin-700.woff2") format("woff2"),
+         url("./montserrat-latin-700.woff") format("woff");
+}
+
+@font-face {
+    font-family: "Montserrat";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: local("Montserrat ExtraBold "), local("Montserrat-ExtraBold"),
+         url("./montserrat-latin-800.woff2") format("woff2"),
+         url("./montserrat-latin-800.woff") format("woff");
+}

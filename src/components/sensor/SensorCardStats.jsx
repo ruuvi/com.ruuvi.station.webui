@@ -1,4 +1,3 @@
-import React from "react";
 import { Box, GridItem, SimpleGrid } from "@chakra-ui/react";
 import { useColorMode } from "../ui/color-mode";
 import i18next from "i18next";

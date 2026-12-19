@@ -1,6 +1,6 @@
 import { Field, RadioGroup, Stack, Box } from "@chakra-ui/react"
 import { CircleProgress } from "../ui/progress"
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 
 // v3 radio groups are string-keyed; the app passes booleans for yes/no
 // options, so normalise both sides and let callers keep parsing the string.

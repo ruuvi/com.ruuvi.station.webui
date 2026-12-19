@@ -1,6 +1,5 @@
-import React from "react";
 import { Button, CloseButton, Dialog, Portal } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../../i18n";
 import { addNewlines } from "../../TextHelper";
 
 export default function ConfirmationDialog(props) {

@@ -2,8 +2,8 @@ import { Accordion, Box, Button, PinInput, Separator } from "@chakra-ui/react";
 import { ProgressBar } from "../ui/progress";
 import { useColorModeValue } from "../ui/color-mode";
 import { ChevronDownIcon } from "../ui/chakra-icons";
-import React, { useEffect, useMemo, useState } from "react";
-import { withTranslation } from 'react-i18next';
+import { useEffect, useMemo, useState } from "react";
+import { withTranslation } from '../../i18n';
 import NewsletterConsent from "./NewsletterConsent";
 import NetworkApi from "../../NetworkApi";
 import notify from "../../utils/notify";
@@ -309,4 +309,4 @@ function MyAccountModal(props) {
     )
 }
 
-export default withTranslation()(MyAccountModal);
+export default withTranslation(MyAccountModal);

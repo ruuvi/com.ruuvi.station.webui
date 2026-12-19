@@ -1,9 +1,9 @@
 import React from 'react';
 import { Button, Menu, Portal, useDisclosure } from '@chakra-ui/react';
-import { MdArrowDropDown, MdMenu, MdOpenInNew } from "react-icons/md"
+import { MdArrowDropDown, MdMenu, MdOpenInNew } from "../ui/icons";
 import i18next from 'i18next';
 import { logout } from '../../utils/loginUtils';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useColorMode } from '../ui/color-mode';
 
 const MobileMenu = ({ openSettings, myAccount }) => {

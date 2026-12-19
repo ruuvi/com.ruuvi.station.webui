@@ -1,6 +1,5 @@
+import reactPlugin from "@eslint-react/eslint-plugin";
 import js from "@eslint/js";
-import reactPlugin from "eslint-plugin-react";
-import reactHooksPlugin from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default [
@@ -8,8 +7,7 @@ export default [
     {
         files: ["src/**/*.{js,jsx}"],
         plugins: {
-            react: reactPlugin,
-            "react-hooks": reactHooksPlugin,
+            "@eslint-react": reactPlugin,
         },
         languageOptions: {
             ecmaVersion: "latest",
@@ -22,19 +20,19 @@ export default [
                 ...globals.es2021,
             },
         },
-        settings: {
-            react: { version: "detect" },
-        },
         rules: {
             // React
-            "react/jsx-uses-react": "error",
-            "react/jsx-uses-vars": "error",
-            "react/no-deprecated": "warn",
-            "react/jsx-no-target-blank": "warn",
+            "@eslint-react/dom-no-unsafe-target-blank": "warn",
+            "@eslint-react/dom-no-render": "warn",
+            "@eslint-react/dom-no-hydrate": "warn",
+            "@eslint-react/dom-no-find-dom-node": "warn",
+            "@eslint-react/no-component-will-mount": "warn",
+            "@eslint-react/no-component-will-receive-props": "warn",
+            "@eslint-react/no-component-will-update": "warn",
 
             // Hooks
-            "react-hooks/rules-of-hooks": "error",
-            "react-hooks/exhaustive-deps": "warn",
+            "@eslint-react/rules-of-hooks": "error",
+            "@eslint-react/exhaustive-deps": "warn",
 
             // General quality
             "no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],

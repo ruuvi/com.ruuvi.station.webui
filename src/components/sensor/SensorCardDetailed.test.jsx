@@ -1,6 +1,6 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import airBackground from "../../img/new_bg_air.jpg";
 import tagBackground from "../../img/new_bg2.jpg";

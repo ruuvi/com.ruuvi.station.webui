@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { FiCheck, FiLink, FiX } from "react-icons/fi";
+import { useEffect, useRef, useState } from "react";
+import { FiCheck, FiLink, FiX } from "../components/ui/icons";
 import mascot from "../img/with-phone-serious-500.png";
 import useAccountDeletion, { deletionNeedsAttention } from "../hooks/useAccountDeletion";
 import "./DeleteAccount.css";

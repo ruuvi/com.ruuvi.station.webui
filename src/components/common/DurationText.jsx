@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { durationToText, secondsToUserDateString } from '../../TimeHelper';
 import { ruuviTheme } from "../../themes";
 import { useColorMode } from "./../ui/color-mode";

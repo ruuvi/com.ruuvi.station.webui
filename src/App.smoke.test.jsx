@@ -1,7 +1,6 @@
 // Boot smoke test — mounts the real App signed-out and checks the sign-in
 // page renders without runtime errors.
 import { describe, expect, it, vi } from "vitest";
-import React from "react";
 import { createRoot } from "react-dom/client";
 
 // jsdom lacks matchMedia; uPlot and Chakra need it at import/render time

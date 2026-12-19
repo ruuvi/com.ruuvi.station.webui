@@ -1,4 +1,3 @@
-import React from "react";
 import { Progress, ProgressCircle } from "@chakra-ui/react";
 
 // v3 splits Progress into root/track/range. This keeps the single-element

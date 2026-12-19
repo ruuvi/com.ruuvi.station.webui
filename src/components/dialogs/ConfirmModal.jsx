@@ -1,4 +1,3 @@
-import React from 'react';
 import { Button, Dialog, Portal, Spinner } from '@chakra-ui/react';
 import i18next from 'i18next';
 

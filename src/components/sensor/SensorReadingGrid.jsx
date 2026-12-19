@@ -1,4 +1,3 @@
-import React from "react";
 import { Box } from "@chakra-ui/react"
 import SensorReading from "./SensorReading";
 import { getUnitHelper, localeNumber, getUnitSettingFor } from "../../UnitHelper";

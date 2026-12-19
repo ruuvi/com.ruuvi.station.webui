@@ -1,8 +1,7 @@
-import React from "react";
 import {
     IconButton
 } from "@chakra-ui/react"
-import { MdArrowBack, MdArrowForward } from "react-icons/md";
+import { MdArrowBack, MdArrowForward } from "../ui/icons";
 
 function NavPrevNext({ prev, next }) {
     return (

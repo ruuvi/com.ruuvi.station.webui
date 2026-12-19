@@ -1,4 +1,3 @@
-import React from "react";
 import { Portal, Tooltip as ChakraTooltip } from "@chakra-ui/react";
 
 // Keeps the v2 single-component Tooltip signature (label / hasArrow /

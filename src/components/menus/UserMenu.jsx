@@ -1,12 +1,10 @@
-import React from "react";
 import {
     Menu,
     Button,
     Portal,
 } from "@chakra-ui/react"
-import { FaUserAlt } from "react-icons/fa"
-import { MdArrowDropDown } from "react-icons/md"
-import { useTranslation } from 'react-i18next';
+import { FaUserAlt, MdArrowDropDown } from "../ui/icons";
+import { useTranslation } from '../../i18n';
 import { logout } from "../../utils/loginUtils";
 
 function UserMenu({ myAccount }) {

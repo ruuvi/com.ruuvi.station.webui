@@ -6,13 +6,13 @@ import SensorCard from "../components/sensor/SensorCard";
 import Sensor from "./Sensor";
 import SensorRefreshNotice from "../components/common/SensorRefreshNotice";
 import { Spinner, Box, Link, Flex, Input, InputGroup, useMediaQuery } from "@chakra-ui/react"
-import { withTranslation } from 'react-i18next';
+import { withTranslation } from '../i18n';
 import DurationPicker from "../components/common/DurationPicker";
 import Store from "../Store";
 import SessionStore from "../SessionStore";
 import notify from "../utils/notify";
 import { withColorMode } from "../utils/withColorMode";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import SensorTypePicker from "../components/sensor/SensorTypePicker";
 import DashboardViewType from "../components/common/DashboardViewType";
 import { CloseIcon, SearchIcon } from "../components/ui/chakra-icons";
@@ -565,7 +565,7 @@ function ExtraPadding() {
     return <Box height={`${extraBottomPadding}px`} />;
 }
 
-export default withTranslation()(withColorMode((props) => (
+export default withTranslation(withColorMode((props) => (
     <Dashboard
         {...props}
         params={useParams()}

@@ -1,9 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import 'uplot/dist/uPlot.min.css';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import { IconButton } from "@chakra-ui/react";
 import { useColorMode } from "../ui/color-mode";
-import { MdInfo } from "react-icons/md";
+import { MdInfo } from "../ui/icons";
 import { getDisplayValue, getUnitHelper, localeNumber } from "../../UnitHelper";
 import UplotTouchZoomPlugin from "./uplotPlugins/UplotTouchZoomPlugin";
 import UplotLegendHider from "./uplotPlugins/UplotLegendHider";
@@ -16,7 +16,7 @@ import useGraphZoom from "./useGraphZoom";
 import useContainerDimensions from "./useContainerDimensions";
 import { buildGraphData, calculateStats, seriesPoints } from "./graphData";
 import { makeXAxis, makeYAxis } from "./graphAxes";
-const UplotReact = React.lazy(() => import('uplot-react'));
+const Plot = React.lazy(() => import('./Plot'));
 
 // Alert limits converted to the currently selected unit.
 function getAlertRange(alert) {
@@ -236,7 +236,7 @@ function Graph(props) {
 
     useEffect(() => {
         if (props.setRef) props.setRef(containerRef);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, []);
 
     // Latest prop values for the callbacks living inside the memoized uPlot
@@ -265,7 +265,7 @@ function Graph(props) {
     } catch { /* no unit helper for this key */ }
     const { data: graphData, dataMin, isolated } = useMemo(
         () => buildGraphData(props.data, dataKey, unitKey),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
         [props.data, unitSig, dataKey, unitKey]
     );
 
@@ -301,10 +301,8 @@ function Graph(props) {
 
     const alertSig = alert ? `${alert.enabled}|${alertMin}|${alertMax}` : "off";
 
-    // uplot-react re-creates the whole chart when anything but width/height
-    // changes in the options, so keep this object as stable as possible;
-    // data updates then flow through the much cheaper setData path.
-    const baseOptions = useMemo(() => {
+    // Keep options stable so Plot can update data and size in place.
+    const options = useMemo(() => {
         const plugins = [];
         if (!cardView) {
             plugins.push(UplotTouchZoomPlugin(getXRange, onTouchZoom));
@@ -369,13 +367,8 @@ function Graph(props) {
                 }),
             ],
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, [colorMode, showDots, cardView, alertSig, dataKey, props.dataName, props.title, props.legend, props.cursor, t]);
-
-    const options = useMemo(
-        () => ({ ...baseOptions, width, height }),
-        [baseOptions, width, height]
-    );
 
     const fallback = (
         <center style={{ width: "100%", height: height, paddingTop: height / 4 }}>
@@ -387,7 +380,7 @@ function Graph(props) {
         <div ref={containerRef}>
             <Suspense fallback={fallback}>
                 <div style={{ height: height }} id="singleSerieGraph">
-                    {width > 0 && <UplotReact options={options} data={graphData} />}
+                    {width > 0 && <Plot options={options} width={width} height={height} data={graphData} />}
                 </div>
                 {!cardView &&
                     <center style={{ fontFamily: "Arial", fontSize: "14px", marginTop: 35 }}>

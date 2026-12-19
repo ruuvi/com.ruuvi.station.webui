@@ -1,10 +1,9 @@
-import React from "react";
 import {
     Dialog,
     IconButton,
     Portal,
 } from "@chakra-ui/react"
-import { MdClose } from "react-icons/md";
+import { MdClose } from "../ui/icons";
 
 export default function RDialog(props) {
     return (

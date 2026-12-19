@@ -1,7 +1,6 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
-import "typeface-montserrat";
-import "typeface-mulish";
+import "./fonts/montserrat.css";
+import "./fonts/mulish.css";
 import DeleteAccount from "./states/DeleteAccount";
 import { readDeletionLink } from "./utils/verifyAccountDeletion";
 

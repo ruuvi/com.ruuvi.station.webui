@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import logger from "../utils/logger";
 import NetworkApi from "../NetworkApi";
 import { Button, Flex, Box, useBreakpointValue } from "@chakra-ui/react";
@@ -14,7 +14,7 @@ import { uppercaseFirst } from "../TextHelper";
 import { exportMuliSensorCSV, exportMuliSensorXLSX } from "../utils/export";
 import ScreenSizeWrapper from "../components/common/ScreenSizeWrapper";
 import { getSensorTypeOnly, getUnitHelper, getUnitOnly } from "../UnitHelper";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import { historyStartTime, normalizeHistoryHours } from "../utils/historyRange";
 
 const descriptionStyle = { fontFamily: "mulish", fontSize: "14px", fontWeight: 400, maxWidth: "800px", opacity: 0.8 }
@@ -70,7 +70,7 @@ function SensorCompare(_props) {
         } else if (urlTo) {
             setTo(Number(urlTo));
         }
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    }, []); // eslint-disable-line @eslint-react/exhaustive-deps
 
     const getDataKey = () => {
         const params = new URLSearchParams(location.search);
@@ -264,7 +264,7 @@ function SensorCompare(_props) {
             params.delete("fromHours");
             setParams(params);
         }
-    }, [from, to, durationPickerValue]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [from, to, durationPickerValue]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     const updateDuration = (v) => {
         if (loading) return

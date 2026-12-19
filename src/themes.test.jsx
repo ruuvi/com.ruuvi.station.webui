@@ -1,7 +1,7 @@
 // Chakra v3 ships a tighter default scale than v2 (smaller control padding,
 // 14px body text, forced icon sizes) and its size variants override `base`.
 // These lock in the v2 metrics the UI was designed around.
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 

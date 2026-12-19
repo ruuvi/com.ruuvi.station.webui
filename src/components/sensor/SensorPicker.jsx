@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Button, Menu, Portal } from "@chakra-ui/react";
-import { MdArrowDropDown } from "react-icons/md";
+import { MdArrowDropDown } from "../ui/icons";
 import i18next from "i18next";
 import { getSetting } from "../../UnitHelper";
 

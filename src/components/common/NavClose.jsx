@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import {
     IconButton
 } from "@chakra-ui/react"
 import { addListener, removeListener } from "../../utils/shortcuts";
 import SessionStore from "../../SessionStore";
-import { MdClose } from "react-icons/md";
-import { useParams, useNavigate } from "react-router-dom";
+import { MdClose } from "../ui/icons";
+import { useParams, useNavigate } from "react-router";
 
 function NavClose() {
     const params = useParams();

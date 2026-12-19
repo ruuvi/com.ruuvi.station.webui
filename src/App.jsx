@@ -7,7 +7,7 @@ import {
   BrowserRouter,
   useNavigate,
   useLocation,
-} from "react-router-dom";
+} from "react-router";
 import NetworkApi from "./NetworkApi";
 import logo from './img/ruuvi-vector-logo.svg'
 import logoDark from './img/ruuvi-vector-logo-dark.svg'
@@ -19,11 +19,10 @@ import { useColorMode } from "./components/ui/color-mode";
 import { ruuviTheme } from "./themes";
 import pjson from "./../package.json"
 import i18next from "i18next";
-import { IoClose } from "react-icons/io5";
-import { MdOutlineNightlight, MdFullscreen, MdFullscreenExit } from "react-icons/md";
+import { IoClose, MdOutlineNightlight, MdFullscreen, MdFullscreenExit } from "./components/ui/icons";
 import { SunIcon } from "./components/ui/chakra-icons";
 import cache from "./DataCache";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "./i18n";
 import Store from "./Store";
 import { logout } from "./utils/loginUtils";
 import AddSensorModal from "./components/dialogs/AddSensorModal";
@@ -280,7 +279,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [reloadSub]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reloadSub]); // eslint-disable-line @eslint-react/exhaustive-deps
   const [banners, setBanners] = React.useState(null);
   useEffect(() => {
     if (!subscription) return
@@ -301,7 +300,7 @@ export default function App() {
         logger.error("Could not get notifications", e)
       }
     })()
-  }, [subscription]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [subscription]) // eslint-disable-line @eslint-react/exhaustive-deps
 
   const forceUpdate = React.useCallback(() => {
     updateState({});
@@ -321,7 +320,7 @@ export default function App() {
       isActive = false;
       clearInterval(intervalId);
     };
-  }, [user?.email, browserLanguage, forceUpdate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.email, browserLanguage, forceUpdate]); // eslint-disable-line @eslint-react/exhaustive-deps
 
   const [, updateState] = React.useState();
   const [settingsVersion, setSettingsVersion] = React.useState(0);

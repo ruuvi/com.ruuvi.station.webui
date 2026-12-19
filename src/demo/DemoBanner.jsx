@@ -1,6 +1,5 @@
-import React from "react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../i18n";
 import storage from "../utils/storage";
 
 export default function DemoBanner() {

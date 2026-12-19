@@ -1,7 +1,6 @@
-import React from "react";
 import { Menu, Button, Portal, Box } from "@chakra-ui/react";
-import { MdArrowDropDown } from "react-icons/md";
-import { useTranslation } from "react-i18next";
+import { MdArrowDropDown } from "../ui/icons";
+import { useTranslation } from "../../i18n";
 import { allUnits, getSensorTypeOnly, getUnitHelper, getUnitOnly, getUnitSettingFor } from "../../UnitHelper";
 import {
     ORDERED_VISIBILITY_CODES,

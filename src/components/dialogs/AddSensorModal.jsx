@@ -1,7 +1,7 @@
 import { Box, Button, Link, PinInput } from "@chakra-ui/react";
 import { ProgressBar } from "../ui/progress";
-import React, { useEffect, useMemo, useState } from "react";
-import { withTranslation } from 'react-i18next';
+import { useEffect, useMemo, useState } from "react";
+import { withTranslation } from '../../i18n';
 import NetworkApi from "../../NetworkApi";
 import logger from "../../utils/logger";
 import notify from "../../utils/notify";
@@ -132,4 +132,4 @@ function AddSensorModal(props) {
     )
 }
 
-export default withTranslation()(AddSensorModal);
+export default withTranslation(AddSensorModal);

@@ -1,4 +1,3 @@
-import React from "react";
 import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../../themes";
 import { ColorModeProvider } from "./color-mode";

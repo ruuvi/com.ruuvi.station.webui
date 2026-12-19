@@ -1,13 +1,13 @@
-import React, { Fragment, useCallback, useMemo } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import {
     IconButton,
     Menu,
     Portal,
 } from "@chakra-ui/react";
-import { MdMoreVert } from "react-icons/md";
+import { MdMoreVert } from "../ui/icons";
 import { ArrowDownIcon, ArrowUpIcon } from "../ui/chakra-icons";
-import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useTranslation } from "../../i18n";
+import { useNavigate } from "react-router";
 
 const SensorCardMenu = ({
     sensor,

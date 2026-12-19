@@ -1,7 +1,6 @@
 // Renders the real DatePicker against react-day-picker v10 and exercises
 // range selection, verifying the v10 DOM model the custom CSS relies on.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import React from "react";
 import { createRoot } from "react-dom/client";
 import DatePicker from "./DatePicker";
 
@@ -68,4 +67,24 @@ describe("DatePicker", () => {
         root.unmount();
         container.remove();
     }, 15000);
+
+    it("localizes dates without changing the existing navigation and screen reader labels", async () => {
+        const { default: i18n } = await import("../../i18n");
+        const originalLanguage = i18n.language;
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        try {
+            await i18n.changeLanguage("fi");
+            root.render(<DatePicker onChange={() => {}} />);
+            await vi.waitFor(() => {
+                expect(container.querySelector(".rdp-root")?.lang).toBe("fi");
+            });
+            expect(container.querySelector(".rdp-month_caption").textContent).toMatch(/tammikuu/i);
+            expect(container.querySelector(".rdp-button_next").getAttribute("aria-label")).toBe("Go to the Next Month");
+            expect(container.querySelector(".my-today button").getAttribute("aria-label")).toMatch(/^Today, .*tammikuuta/);
+        } finally {
+            root.unmount();
+            await i18n.changeLanguage(originalLanguage);
+        }
+    });
 });

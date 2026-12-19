@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Button,
     Input,
 } from "@chakra-ui/react"
 import { ProgressBar } from "../ui/progress";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import NetworkApi from "../../NetworkApi";
 import pjson from "../../../package.json";
 import notify from "../../utils/notify";

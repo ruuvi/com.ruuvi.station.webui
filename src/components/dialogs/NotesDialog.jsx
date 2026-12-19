@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
     Button,
     Textarea,
     Text,
 } from "@chakra-ui/react"
 import { ProgressBar } from "../ui/progress";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import NetworkApi from "../../NetworkApi";
 import notify from "../../utils/notify";
 import RDialog from "./RDialog";
@@ -21,7 +21,7 @@ export default function NotesDialog({ open, onClose, sensor, updateSensor }) {
         if (open && sensor) {
             setDescription(sensor.settings?.description || "");
         }
-    }, [open, sensor?.sensor]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [open, sensor?.sensor]); // eslint-disable-line @eslint-react/exhaustive-deps
 
     const save = async () => {
         setLoading(true);

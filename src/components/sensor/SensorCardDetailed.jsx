@@ -1,6 +1,5 @@
-import React from "react";
 import { Box, Flex, Heading, Spinner } from "@chakra-ui/react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import Graph from "../graphs/Graph";
 import BigValue from "../common/BigValue";
 import SmallStats from "./SensorCardStats";

@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,8 +15,8 @@ window.matchMedia =
         dispatchEvent: () => false,
     }));
 
-vi.mock("react-i18next", () => ({
-    withTranslation: () => (Component) => (props) => <Component {...props} t={(k) => k} />,
+vi.mock("../../i18n", () => ({
+    withTranslation: (Component) => (props) => <Component {...props} t={(k) => k} />,
     useTranslation: () => ({ t: (k) => k }),
 }));
 

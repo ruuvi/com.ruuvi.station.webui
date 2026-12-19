@@ -1,6 +1,5 @@
 import storage from "../../utils/storage";
-import React from "react";
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import { uppercaseFirst } from "../../TextHelper";
 import RadioInput from "../common/RadioInput";
 

@@ -3,8 +3,8 @@ import {
     Button,
     Portal,
 } from "@chakra-ui/react"
-import { MdArrowDropDown } from "react-icons/md"
-import { useTranslation } from 'react-i18next';
+import { MdArrowDropDown } from "../ui/icons";
+import { useTranslation } from '../../i18n';
 
 
 const detailedSubText = {

@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import logger from "../../utils/logger";
 import {
     Menu,
     Button,
     Portal,
 } from "@chakra-ui/react"
-import { MdArrowDropDown, MdOpenInNew } from "react-icons/md"
+import { MdArrowDropDown, MdOpenInNew } from "../ui/icons";
 import NetworkApi from "../../NetworkApi";
-import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from '../../i18n';
+import { useLocation, useNavigate } from "react-router";
 import { getSetting } from "../../UnitHelper";
 import i18next from "i18next";
 

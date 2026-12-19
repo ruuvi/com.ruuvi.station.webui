@@ -1,7 +1,7 @@
-import React, { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { Box, Flex } from "@chakra-ui/react";
 import { useColorMode } from "../ui/color-mode";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../../i18n";
 import NetworkApi from "../../NetworkApi";
 import uploadBackgroundImage from "../../BackgroundUploader";
 import DurationText from "../common/DurationText";

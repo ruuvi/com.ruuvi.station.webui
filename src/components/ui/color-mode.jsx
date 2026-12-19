@@ -1,6 +1,6 @@
 import storage from "../../utils/storage";
 import { isDemoRoute } from "../../utils/env";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 // Chakra v3 has no built-in color mode manager; it only reacts to a `light` /
 // `dark` class on the document root. This is a drop-in replacement for the v2

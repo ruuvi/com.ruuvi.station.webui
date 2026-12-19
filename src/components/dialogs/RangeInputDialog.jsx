@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
     Button,
     Input,
     SimpleGrid,
     Field,
 } from "@chakra-ui/react"
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "../../i18n";
 import RDialog from "./RDialog";
 
 function RangeInputDialog(props) {

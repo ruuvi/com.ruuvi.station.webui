@@ -1,5 +1,4 @@
-import React from 'react';
-import { MdInfo } from 'react-icons/md';
+import { MdInfo } from "../ui/icons";
 import { IconButton } from '@chakra-ui/react';
 import { addNewlines, uppercaseFirst } from '../../TextHelper';
 import notify from '../../utils/notify';

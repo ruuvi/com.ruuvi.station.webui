@@ -1,10 +1,9 @@
-import React from "react";
 import {
     Menu,
     Button,
     Portal,
 } from "@chakra-ui/react"
-import { MdArrowDropDown } from "react-icons/md"
+import { MdArrowDropDown } from "../ui/icons";
 
 const detailedSubText = {
     fontFamily: "mulish",

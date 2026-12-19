@@ -13,6 +13,11 @@ function serveDirectoryEntries(server) {
 
 export default defineConfig(() => {
   return {
+    // The standalone build loads optional renderers only when requested.
+    // Use it for both the report and its font registrations.
+    resolve: {
+      alias: { jspdf: 'jspdf/dist/jspdf.umd.min.js' },
+    },
     build: {
       outDir: 'build',
       // A separate entry keeps email-link deletion outside the signed-in app.

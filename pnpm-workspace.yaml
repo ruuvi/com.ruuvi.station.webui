@@ -1,2 +1,7 @@
-allowBuilds:
-  core-js: false
+# Reports use text and PNGs. The standalone jsPDF build in vite.config.mjs
+# works without the optional HTML/SVG renderers and legacy polyfills.
+overrides:
+  "jspdf@4>canvg": "-"
+  "jspdf@4>core-js": "-"
+  "jspdf@4>dompurify": "-"
+  "jspdf@4>html2canvas": "-"
